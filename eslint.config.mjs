@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Splunk app (plain browser JS / Python / XML), not part of the Next.js build.
+    "ko_dependency_mapper/**",
   ]),
 ]);
 

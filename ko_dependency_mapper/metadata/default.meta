@@ -1,0 +1,15 @@
+# Everyone with access to the app can read it; only admins change it.
+[]
+access = read : [ * ], write : [ admin ]
+export = none
+
+# Let `| kodeps` be used from any app's search bar.
+[commands]
+export = system
+
+[commands/kodeps]
+access = read : [ * ], write : [ admin ]
+export = system
+
+[views]
+export = none

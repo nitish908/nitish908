@@ -1,0 +1,97 @@
+<form version="1.1">
+  <label>Broken References</label>
+  <description>Objects that point at something that does not exist, is not visible to them, or is disabled.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="src" searchWhenChanged="true">
+      <label>Data</label>
+      <choice value="live">Live estate</choice>
+      <choice value="sample">Sample data (demo)</choice>
+      <default>live</default>
+      <initialValue>live</initialValue>
+    </input>
+    <input type="dropdown" token="app" searchWhenChanged="true">
+      <label>App</label>
+      <choice value="*">All apps</choice>
+      <default>*</default>
+      <initialValue>*</initialValue>
+      <fieldForLabel>app</fieldForLabel>
+      <fieldForValue>app</fieldForValue>
+      <search>
+        <query>| kodeps mode=app_summary source=$src$ ignore_apps=none | sort app | fields app</query>
+        <earliest>-1m</earliest>
+        <latest>now</latest>
+      </search>
+    </input>
+    <input type="dropdown" token="reason" searchWhenChanged="true">
+      <label>Problem</label>
+      <choice value="*">All</choice>
+      <choice value="not_found">Does not exist</choice>
+      <choice value="not_shared">Exists but not shared</choice>
+      <choice value="disabled_target">Target disabled</choice>
+      <default>*</default>
+      <initialValue>*</initialValue>
+    </input>
+  </fieldset>
+  <search id="broken">
+    <query>| kodeps mode=broken source=$src$ app="$app$" | search reason="$reason$"</query>
+    <earliest>-1m</earliest>
+    <latest>now</latest>
+  </search>
+  <row>
+    <panel>
+      <html>
+        <p><b>Does not exist</b> means no object with that name is visible to you anywhere.
+        <b>Exists but not shared</b> means it lives in another app with app-level sharing, so the referencing object cannot see it:
+        share it globally, or copy it into the referencing app.
+        <b>Target disabled</b> means the object exists but is switched off.</p>
+        <p>You only see objects your role can read. A reference may look broken here when it points at an object you
+        are not allowed to see, so run this as an admin before acting on it.</p>
+      </html>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <single>
+        <title>Broken references</title>
+        <search base="broken"><query>| stats count | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xd93f3c"]</option>
+      </single>
+    </panel>
+    <panel>
+      <chart>
+        <title>By problem</title>
+        <search base="broken"><query>| stats count by reason_text</query></search>
+        <option name="charting.chart">pie</option>
+        <option name="drilldown">none</option>
+        <option name="height">200</option>
+      </chart>
+    </panel>
+    <panel>
+      <chart>
+        <title>By referencing app</title>
+        <search base="broken"><query>| stats count by src_app | sort - count | head 10</query></search>
+        <option name="charting.chart">bar</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="drilldown">none</option>
+        <option name="height">200</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Broken references</title>
+      <html><p>Click a row to open the referencing object on the map.</p></html>
+      <table>
+        <search base="broken"><query>| table src_type src_name src_app src_disabled ref_kind ref_name detail reason_text found_in_apps</query></search>
+        <option name="count">20</option>
+        <option name="drilldown">row</option>
+        <option name="wrap">true</option>
+        <drilldown><link target="_self">dependency_map?form.src=$form.src$&amp;form.target=$row.src_name|u$&amp;form.depth=1</link></drilldown>
+      </table>
+    </panel>
+  </row>
+</form>

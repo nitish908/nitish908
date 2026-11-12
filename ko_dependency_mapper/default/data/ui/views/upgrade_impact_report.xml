@@ -1,0 +1,211 @@
+<form version="1.1">
+  <label>Upgrade Impact Report</label>
+  <description>Before you upgrade, replace or remove an app: what else depends on it, what it depends on, and what is already broken.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="src" searchWhenChanged="true">
+      <label>Data</label>
+      <choice value="live">Live estate</choice>
+      <choice value="sample">Sample data (demo)</choice>
+      <default>live</default>
+      <initialValue>live</initialValue>
+    </input>
+    <input type="dropdown" token="app" searchWhenChanged="true">
+      <label>App being upgraded</label>
+      <fieldForLabel>app</fieldForLabel>
+      <fieldForValue>app</fieldForValue>
+      <search>
+        <query>| kodeps mode=app_summary source=$src$ ignore_apps=none | sort app | fields app</query>
+        <earliest>-1m</earliest>
+        <latest>now</latest>
+      </search>
+    </input>
+  </fieldset>
+  <search id="appsum">
+    <query>| kodeps mode=app_summary source=$src$ ignore_apps=none | search app="$app$"</query>
+    <earliest>-1m</earliest>
+    <latest>now</latest>
+  </search>
+  <row rejects="$app$">
+    <panel>
+      <title>Which app are you upgrading?</title>
+      <html><p>Pick an app above, or click one here. Apps are ranked by upgrade risk: how many of their objects are used
+      by other apps, what they import, and what is already broken or circular.</p></html>
+      <table>
+        <search>
+          <query>| kodeps mode=app_summary source=$src$</query>
+          <earliest>-1m</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="count">15</option>
+        <option name="drilldown">row</option>
+        <fields>["app","risk","risk_score","objects","exported_objects","external_dependents","dependent_apps","imported_objects","broken_refs","cycles"]</fields>
+        <format type="color" field="risk">
+          <colorPalette type="map">{"high":#D93F3C,"medium":#F1813F,"low":#118832}</colorPalette>
+        </format>
+        <drilldown><set token="form.app">$row.app$</set></drilldown>
+      </table>
+    </panel>
+  </row>
+  <row depends="$app$">
+    <panel>
+      <single>
+        <title>Risk</title>
+        <search base="appsum"><query>| fields risk</query></search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">see the scoring note below</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Objects other apps rely on</title>
+        <search base="appsum"><query>| fields exported_objects</query></search>
+        <option name="drilldown">none</option>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xf1813f"]</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Outside objects that would break</title>
+        <search base="appsum"><query>| fields external_dependents</query></search>
+        <option name="drilldown">none</option>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xd93f3c"]</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Objects it needs from other apps</title>
+        <search base="appsum"><query>| fields imported_objects</query></search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Already broken</title>
+        <search base="appsum"><query>| fields broken_refs</query></search>
+        <option name="drilldown">none</option>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xd93f3c"]</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Circular groups</title>
+        <search base="appsum"><query>| fields cycles</query></search>
+        <option name="drilldown">none</option>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xd93f3c"]</option>
+      </single>
+    </panel>
+  </row>
+  <row depends="$app$">
+    <panel>
+      <title>1. What other apps rely on in this app</title>
+      <html><p>If the upgrade renames, removes or changes any of these, the listed outside objects are affected.
+      <i>Live content</i> counts the dashboards, scheduled searches and accelerations among them. Click a row for the full impact chain.</p></html>
+      <table>
+        <search>
+          <query>| kodeps mode=app_exports source=$src$ app="$app$" | table id type name sharing risk direct_external_dependents total_external_dependents user_facing_impacted dependent_apps</query>
+          <earliest>-1m</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="count">15</option>
+        <option name="drilldown">row</option>
+        <option name="wrap">true</option>
+        <fields>["type","name","sharing","risk","direct_external_dependents","total_external_dependents","user_facing_impacted","dependent_apps"]</fields>
+        <format type="color" field="risk">
+          <colorPalette type="map">{"high":#D93F3C,"medium":#F1813F}</colorPalette>
+        </format>
+        <drilldown><link target="_self">impact_analysis?form.src=$form.src$&amp;form.target=$row.id|u$</link></drilldown>
+      </table>
+    </panel>
+  </row>
+  <row depends="$app$">
+    <panel>
+      <title>2. What this app needs from other apps</title>
+      <html><p>Confirm each of these still exists, is still shared, and keeps the same name after the other apps are upgraded.</p></html>
+      <table>
+        <search>
+          <query>| kodeps mode=app_imports source=$src$ app="$app$" | table src_type src_name dst_type dst_name dst_app dst_sharing detail</query>
+          <earliest>-1m</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="count">15</option>
+        <option name="drilldown">none</option>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+  </row>
+  <row depends="$app$">
+    <panel>
+      <title>3. Already broken in this app</title>
+      <html><p>Fix or retire these first, so you can tell old problems from ones the upgrade causes.</p></html>
+      <table>
+        <search>
+          <query>| kodeps mode=broken source=$src$ app="$app$" ignore_apps=none | table src_type src_name ref_kind ref_name reason_text found_in_apps</query>
+          <earliest>-1m</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">none</option>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+    <panel>
+      <title>4. Circular dependencies involving this app</title>
+      <html><p>Loops that fail today and will keep failing.</p></html>
+      <table>
+        <search>
+          <query>| kodeps mode=cycles source=$src$ app="$app$" | table size example apps effect</query>
+          <earliest>-1m</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">none</option>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+  </row>
+  <row depends="$app$">
+    <panel>
+      <title>5. Unused objects in this app</title>
+      <html><p>Candidates to drop instead of migrating. Review them first (see Unused Objects for how they are found).</p></html>
+      <table>
+        <search>
+          <query>| kodeps mode=unused source=$src$ app="$app$" ignore_apps=none | table type name sharing status reason</query>
+          <earliest>-1m</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">none</option>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+  </row>
+  <row depends="$app$">
+    <panel>
+      <title>Checklist</title>
+      <html>
+        <ol>
+          <li>Run this report now and save it: use <i>Export</i> on each table, or print the dashboard to PDF.</li>
+          <li>Fix the objects in section 3 and break the loops in section 4 so they do not blur the comparison.</li>
+          <li>For each row in section 1, decide whether the upgraded app keeps the name, type, app and sharing level.
+              If not, plan an update to the dependents listed in its impact chain.</li>
+          <li>Verify the section 2 objects exist in their apps after the other apps are upgraded.</li>
+          <li>After the upgrade, run this report again. New rows in section 3 are regressions caused by it.</li>
+        </ol>
+        <p><b>Risk score</b> = 3 per object other apps rely on + 1 per object it needs from other apps
+        + 2 per broken reference + 5 per circular group. Low is under 10, medium under 30, high 30 or more.</p>
+      </html>
+    </panel>
+  </row>
+</form>

@@ -1,0 +1,387 @@
+{
+ "datamodels": [
+  {
+   "app": "cim_stub",
+   "content": {
+    "acceleration": "{\"enabled\": true}",
+    "description": "{\"modelName\": \"Authentication\", \"objects\": [{\"objectName\": \"Authentication\", \"parentName\": \"BaseEvent\", \"constraints\": [{\"search\": \"eventtype=failed_login OR sourcetype=auth\"}], \"calculations\": [{\"calculationType\": \"Lookup\", \"lookupName\": \"user_directory\"}]}]}"
+   },
+   "name": "Authentication",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "cim_stub",
+   "content": {
+    "acceleration": "{\"enabled\": false}",
+    "description": "{\"modelName\": \"Network_Traffic\", \"objects\": [{\"objectName\": \"All_Traffic\", \"parentName\": \"BaseEvent\", \"constraints\": [{\"search\": \"sourcetype=firewall\"}]}]}"
+   },
+   "name": "Network_Traffic",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "cim_stub",
+   "content": {
+    "acceleration": "{\"enabled\": false}",
+    "description": "{\"modelName\": \"Legacy_Web\", \"objects\": [{\"objectName\": \"Web\", \"parentName\": \"BaseEvent\", \"constraints\": [{\"search\": \"sourcetype=access_combined\"}]}]}"
+   },
+   "name": "Legacy_Web",
+   "owner": "nobody",
+   "sharing": "global"
+  }
+ ],
+ "eventtypes": [
+  {
+   "app": "shared_lib",
+   "content": {
+    "search": "sourcetype=auth action=failure"
+   },
+   "name": "failed_login",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "search": "`get_index(web)` status>=500"
+   },
+   "name": "web_error",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "search": "`get_index(web)` response_ms>2000"
+   },
+   "name": "web_slow",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "search": "sourcetype=vpn_legacy"
+   },
+   "name": "old_vpn",
+   "owner": "nobody",
+   "sharing": "global"
+  }
+ ],
+ "kvstore": [
+  {
+   "app": "shared_lib",
+   "content": {},
+   "name": "assets",
+   "owner": "nobody",
+   "sharing": "global"
+  }
+ ],
+ "lookup_files": [
+  {
+   "app": "shared_lib",
+   "content": {},
+   "name": "user_directory.csv",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {},
+   "name": "internal_ranges.csv",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {},
+   "name": "legacy_geo.csv",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {},
+   "name": "orphan_threats.csv",
+   "owner": "nobody",
+   "sharing": "global"
+  }
+ ],
+ "macros": [
+  {
+   "app": "shared_lib",
+   "content": {
+    "definition": "index=$idx$ sourcetype=*"
+   },
+   "name": "get_index(1)",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "definition": "eval user=lower(user) | lookup user_directory user OUTPUT department"
+   },
+   "name": "normalize_user",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "definition": "lookup asset_inventory ip OUTPUT owner | `normalize_user`"
+   },
+   "name": "enrich_assets",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "definition": "lookup local=true internal_ranges ip=$ip$ OUTPUT is_internal"
+   },
+   "name": "is_internal(1)",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "definition": "fields - _raw"
+   },
+   "name": "legacy_cleanup",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "definition": "search sourcetype=syslog"
+   },
+   "name": "only_used_by_disabled",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "definition": "eval secops_flag=1"
+   },
+   "name": "private_helper",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "definition": "eval r=1 | `risk_b`"
+   },
+   "name": "risk_a",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "definition": "eval r=r+1 | `risk_c`"
+   },
+   "name": "risk_b",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "definition": "eval r=r+1 | `risk_a`"
+   },
+   "name": "risk_c",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "definition": "`recursive_macro` | head 1"
+   },
+   "name": "recursive_macro",
+   "owner": "admin",
+   "sharing": "app"
+  }
+ ],
+ "props_lookups": [
+  {
+   "app": "shared_lib",
+   "content": {
+    "stanza": "auth",
+    "transform": "user_directory"
+   },
+   "name": "auth : LOOKUP-dept",
+   "owner": "nobody",
+   "sharing": "global"
+  }
+ ],
+ "savedsearches": [
+  {
+   "app": "secops",
+   "content": {
+    "alert_type": "number of events",
+    "cron_schedule": "*/15 * * * *",
+    "is_scheduled": "1",
+    "search": "| tstats count from datamodel=Authentication.Authentication where Authentication.action=failure by Authentication.user | `enrich_assets` | `is_internal(src_ip)`"
+   },
+   "name": "Brute Force Detected",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "search": "eventtype=failed_login | `normalize_user` | stats count by host"
+   },
+   "name": "Failed Logins by Host",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "search": "| savedsearch \"Alert - Rollup B\" | stats count"
+   },
+   "name": "Alert - Rollup A",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "search": "| savedsearch \"Alert - Rollup A\" | stats sum(count)"
+   },
+   "name": "Alert - Rollup B",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "secops",
+   "content": {
+    "disabled": "1",
+    "is_scheduled": "1",
+    "search": "`only_used_by_disabled` | stats count"
+   },
+   "name": "Old Scheduled Job",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "itops",
+   "content": {
+    "cron_schedule": "0 6 * * 1",
+    "is_scheduled": "1",
+    "search": "| inputlookup asset_inventory | `is_internal(ip)` | outputlookup weekly_assets.csv"
+   },
+   "name": "Weekly Asset Report",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "itops",
+   "content": {
+    "cron_schedule": "0 * * * *",
+    "is_scheduled": "1",
+    "search": "`does_not_exist` | `private_helper` | lookup missing_lookup host | `legacy_cleanup`"
+   },
+   "name": "Broken Report",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "itops",
+   "content": {
+    "search": "| tstats count from datamodel=Network_Traffic by All_Traffic.src"
+   },
+   "name": "Top Talkers",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "itops",
+   "content": {
+    "search": "index=_internal | head 5"
+   },
+   "name": "Scratch Report",
+   "owner": "alice",
+   "sharing": "user"
+  }
+ ],
+ "transforms": [
+  {
+   "app": "shared_lib",
+   "content": {
+    "filename": "user_directory.csv"
+   },
+   "name": "user_directory",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "collection": "assets",
+    "type": "kvstore"
+   },
+   "name": "asset_inventory",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "filename": "internal_ranges.csv"
+   },
+   "name": "internal_ranges",
+   "owner": "nobody",
+   "sharing": "global"
+  },
+  {
+   "app": "shared_lib",
+   "content": {
+    "filename": "legacy_geo.csv"
+   },
+   "name": "legacy_geo",
+   "owner": "nobody",
+   "sharing": "global"
+  }
+ ],
+ "views": [
+  {
+   "app": "secops",
+   "content": {
+    "eai:data": "<dashboard version=\"1.1\"><label>SOC Overview</label><row><panel><chart><search><query>eventtype=failed_login | `normalize_user` | timechart count</query></search></chart></panel><panel><table><search ref=\"Failed Logins by Host\"/></table></panel></row></dashboard>",
+    "isDashboard": true
+   },
+   "name": "soc_overview",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "itops",
+   "content": {
+    "eai:data": "<form version=\"1.1\"><label>Network Health</label><fieldset><input type=\"dropdown\" token=\"h\"><search><query>| inputlookup asset_inventory | dedup host</query></search></input></fieldset><row><panel><table><search><query>| datamodel Network_Traffic All_Traffic search | `enrich_assets` | search eventtype=web_*</query></search></table></panel></row></form>",
+    "isDashboard": true
+   },
+   "name": "network_health",
+   "owner": "admin",
+   "sharing": "app"
+  },
+  {
+   "app": "itops",
+   "content": {
+    "eai:data": "<dashboard version=\"2\"><label>Asset Overview</label><definition><![CDATA[{\"dataSources\": {\"ds1\": {\"type\": \"ds.search\", \"options\": {\"query\": \"| inputlookup asset_inventory | `enrich_assets`\"}}, \"ds2\": {\"type\": \"ds.savedSearch\", \"options\": {\"ref\": \"Failed Logins by Host\"}}}}]]></definition></dashboard>",
+    "isDashboard": true
+   },
+   "name": "asset_overview",
+   "owner": "admin",
+   "sharing": "app"
+  }
+ ]
+}

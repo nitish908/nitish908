@@ -1,0 +1,134 @@
+<form version="1.1">
+  <label>Impact Analysis</label>
+  <description>Pick an object to see what breaks if it changes, is renamed, moved to another app, or is deleted.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="src" searchWhenChanged="true">
+      <label>Data</label>
+      <choice value="live">Live estate</choice>
+      <choice value="sample">Sample data (demo)</choice>
+      <default>live</default>
+      <initialValue>live</initialValue>
+    </input>
+    <input type="dropdown" token="target" searchWhenChanged="true">
+      <label>Object</label>
+      <fieldForLabel>label</fieldForLabel>
+      <fieldForValue>id</fieldForValue>
+      <search>
+        <query>| kodeps mode=nodes source=$src$ | eval label=name." - ".type." - ".app | sort - in_degree | head 3000 | table id label</query>
+        <earliest>-1m</earliest>
+        <latest>now</latest>
+      </search>
+    </input>
+    <input type="dropdown" token="direction" searchWhenChanged="true">
+      <label>Question</label>
+      <choice value="dependents">What breaks if this changes?</choice>
+      <choice value="dependencies">What does this rely on?</choice>
+      <default>dependents</default>
+      <initialValue>dependents</initialValue>
+    </input>
+    <input type="dropdown" token="depth" searchWhenChanged="true">
+      <label>Max depth</label>
+      <choice value="1">Direct only</choice>
+      <choice value="3">3 levels</choice>
+      <choice value="10">10 levels</choice>
+      <choice value="50">Unlimited</choice>
+      <default>10</default>
+      <initialValue>10</initialValue>
+    </input>
+  </fieldset>
+  <search id="impact">
+    <query>| kodeps mode=impact source=$src$ target="$target$" direction=$direction$ depth=$depth$</query>
+    <earliest>-1m</earliest>
+    <latest>now</latest>
+  </search>
+  <row rejects="$target$">
+    <panel>
+      <html>
+        <p>Choose an object above. The list is ordered by how many other objects use each one, so the most widely
+        shared macros, lookups and saved searches come first. You can also arrive here by clicking an object on
+        the <a href="dependency_map">Dependency Map</a> or <a href="overview">Overview</a>.</p>
+      </html>
+    </panel>
+  </row>
+  <row depends="$target$">
+    <panel>
+      <single>
+        <title>Objects affected</title>
+        <search base="impact"><query>| stats count AS affected | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xf1813f"]</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Live content affected</title>
+        <search base="impact"><query>| stats sum(user_facing) AS user_facing | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">dashboards, scheduled searches, accelerations</option>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xd93f3c"]</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Apps affected</title>
+        <search base="impact"><query>| stats dc(app) AS apps | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Longest chain</title>
+        <search base="impact"><query>| stats max(depth) AS levels | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">levels deep</option>
+      </single>
+    </panel>
+  </row>
+  <row depends="$target$">
+    <panel>
+      <title>Affected objects by level and type</title>
+      <chart>
+        <search base="impact"><query>| chart count over depth by type</query></search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleX.text">Level (1 = uses it directly)</option>
+        <option name="charting.axisTitleY.text">Objects</option>
+        <option name="drilldown">none</option>
+        <option name="height">260</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Affected by app</title>
+      <chart>
+        <search base="impact"><query>| stats count by app | sort - count</query></search>
+        <option name="charting.chart">bar</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="drilldown">none</option>
+        <option name="height">260</option>
+      </chart>
+    </panel>
+  </row>
+  <row depends="$target$">
+    <panel>
+      <title>Everything in the chain</title>
+      <html><p>The path column reads from the affected object back to the one you picked.
+      Click a row to open the map centred on that object.</p></html>
+      <table>
+        <search base="impact"><query>| table depth type name app sharing user_facing root_reason cross_app path</query></search>
+        <option name="count">20</option>
+        <option name="drilldown">row</option>
+        <option name="wrap">true</option>
+        <format type="color" field="user_facing">
+          <colorPalette type="map">{"1":#D93F3C}</colorPalette>
+        </format>
+        <drilldown><link target="_self">dependency_map?form.src=$form.src$&amp;form.target=$row.name|u$&amp;form.depth=2</link></drilldown>
+      </table>
+    </panel>
+  </row>
+</form>
