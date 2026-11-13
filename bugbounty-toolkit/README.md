@@ -9,7 +9,7 @@ Pure Python 3.8+ standard library – nothing to install on Kali, Ubuntu, Debian
 | Scope guard | Every request is checked against your scope file first (wildcards, CIDR, `out:` overrides). Redirects are followed only while in scope. |
 | Passive recon | DNS resolution + subdomain discovery via certificate transparency (crt.sh). `--passive` never contacts targets over HTTP. |
 | Light probing | HTTP/HTTPS status, title, server banner, HTTP→HTTPS redirect |
-| Checks | Missing security headers, cookie flags, CORS origin reflection, TLS validity/expiry, exposed `.git`, `.env`, actuator, phpinfo, server-status, `.DS_Store`, `.svn` (single GET each, content-validated to avoid false positives) |
+| Checks | Missing security headers, cookie flags, CORS origin reflection, TLS validity/expiry, exposed `.git`, `.env`, actuator, phpinfo, server-status, `.DS_Store`, `.svn`, dangling-CNAME subdomain takeover (single GET each, content-validated to avoid false positives) |
 | Safety | Rate limit (default 2 req/s), identifying User-Agent + `X-Bug-Bounty` header, secrets never saved, full JSONL audit log |
 | Output | `report.md`, `report.json`, `audit.log.jsonl` in `reports/<timestamp>-<target>/` |
 
@@ -34,6 +34,24 @@ confirmation (or `--yes`) and is refused together with `--passive`.
 This is still **not** an exploitation framework. It will not do RCE chains, data dumps, auth bypass,
 file writes, or anything beyond proving a bug fires. Use it only within the scope and rules the
 program authorizes, and always verify its findings by hand before reporting.
+
+## Subdomain takeover (always on, DNS-first)
+Every scanned host (even with `--passive`) gets a dangling-CNAME check: a tiny built-in DNS client
+(stdlib `socket`/`struct` only, no dnspython) reads the host's CNAME record and compares it against
+~18 well-known cloud-service fingerprints (GitHub Pages, Heroku, S3, Azure, Shopify, etc. — the same
+small public signature set tools like `can-i-take-over-xyz` use).
+
+- If the CNAME target itself is **NXDOMAIN**, that's reported immediately — zero requests ever reach
+  the target, since DNS-level resolution is enough to prove the dangling state.
+- If the CNAME target resolves (the common case — most of these providers answer on shared/anycast
+  IPs regardless of whether the specific site is claimed), `scan` (not `--passive`) sends exactly one
+  GET and checks the body against that provider's own published "unclaimed resource" page text.
+
+Querying a target's own public DNS records from third-party resolvers is the same category of
+"ask a third party about public info" as the crt.sh lookup above — it's not a request to the target.
+**Claiming the dangling resource to prove it** is a separate step the program's policy may require or
+forbid; `bbhunt` never does this for you, and you should never claim a resource you intend to keep or
+reuse — only to demonstrate it's claimable, per the program's rules, then release/report it.
 
 ## Quick start (WSL / Kali / any Linux)
 ```bash

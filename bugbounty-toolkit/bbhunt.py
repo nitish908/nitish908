@@ -12,8 +12,12 @@ Design rules (ethical by construction):
     the app itself already exposes (via a link or GET form on its own homepage) is
     vulnerable; they never guess parameter names and never read/exfiltrate real data.
   * Secrets that happen to be exposed (e.g. .env) are never stored - only the fact.
+  * Subdomain-takeover checks are DNS-first: a dangling CNAME whose target is itself NXDOMAIN
+    is reported with zero requests ever sent to the target. Where the target's CNAME resolves,
+    exactly one GET confirms it against the provider's own public fingerprint.
   * Every request is written to an audit log so you can prove what you did.
-  * Python 3.8+ standard library only. Works on any Linux, Kali, WSL.
+  * Python 3.8+ standard library only (a tiny built-in DNS client, no dnspython). Works on any
+    Linux, Kali, WSL.
 
 Findings are LEADS. Always validate manually and read the program policy before reporting.
 """
@@ -29,6 +33,7 @@ import random
 import re
 import socket
 import ssl
+import struct
 import sys
 import threading
 import time
@@ -287,6 +292,169 @@ def resolve(host):
         return sorted({a[4][0] for a in socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)})
     except socket.gaierror:
         return []
+
+
+# -------------------------------------------------------- minimal stdlib DNS client
+# Only used to read CNAME records (socket.getaddrinfo hides them, following the chain
+# itself) and to tell NXDOMAIN apart from NOERROR, for the subdomain-takeover check.
+# This queries public/upstream DNS resolvers about the TARGET'S PUBLIC DNS RECORDS -
+# the same "ask a third party about public records" category as the crt.sh lookup - and
+# never opens a connection to the target itself. No third-party dependency (no dnspython).
+_DNS_RTYPE = {"A": 1, "CNAME": 5, "AAAA": 28}
+
+
+def _dns_encode_name(name):
+    out = b""
+    for part in name.rstrip(".").split("."):
+        out += bytes([len(part)]) + part.encode("ascii", "ignore")
+    return out + b"\x00"
+
+
+def _dns_decode_name(data, offset):
+    labels, start, jumped, guard = [], offset, False, 0
+    while True:
+        guard += 1
+        if guard > 128 or offset >= len(data):
+            break
+        length = data[offset]
+        if length == 0:
+            offset += 1
+            break
+        if length & 0xC0 == 0xC0:  # compression pointer
+            if offset + 1 >= len(data):
+                break
+            ptr = ((length & 0x3F) << 8) | data[offset + 1]
+            if not jumped:
+                start = offset + 2
+            offset, jumped = ptr, True
+            continue
+        offset += 1
+        labels.append(data[offset:offset + length].decode("ascii", "replace"))
+        offset += length
+    return ".".join(labels), (start if jumped else offset)
+
+
+def _dns_resolvers():
+    out = []
+    try:
+        with open("/etc/resolv.conf", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("nameserver"):
+                    out.append(line.split()[1])
+    except OSError:
+        pass
+    return out + ["1.1.1.1", "8.8.8.8", "9.9.9.9"]
+
+
+def dns_query(name, rtype="CNAME", timeout=3.0):
+    """Returns (rcode, [answers]). rcode 3 == NXDOMAIN. (None, []) if every resolver failed."""
+    qtype = _DNS_RTYPE[rtype]
+    tid = random.randint(0, 65535)
+    pkt = (struct.pack(">HHHHHH", tid, 0x0100, 1, 0, 0, 0)
+           + _dns_encode_name(name) + struct.pack(">HH", qtype, 1))
+    for resolver in _dns_resolvers():
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(timeout)
+        try:
+            s.sendto(pkt, (resolver, 53))
+            data, _ = s.recvfrom(4096)
+        except OSError:
+            continue
+        finally:
+            s.close()
+        if len(data) < 12 or data[0:2] != tid.to_bytes(2, "big"):
+            continue
+        rcode = struct.unpack(">H", data[2:4])[0] & 0x0F
+        qd, an = struct.unpack(">HH", data[4:8])
+        off = 12
+        for _ in range(qd):
+            _, off = _dns_decode_name(data, off)
+            off += 4
+        answers = []
+        for _ in range(an):
+            if off + 10 > len(data):
+                break
+            _, off = _dns_decode_name(data, off)
+            atype, _, _, rdlen = struct.unpack(">HHIH", data[off:off + 10])
+            off += 10
+            if atype == _DNS_RTYPE["CNAME"]:
+                val, _ = _dns_decode_name(data, off)
+                answers.append(val)
+            elif atype == _DNS_RTYPE["A"]:
+                answers.append(".".join(str(b) for b in data[off:off + 4]))
+            off += rdlen
+        return rcode, answers
+    return None, []
+
+
+# (CNAME suffix, service name, HTTP body fingerprint of the "unclaimed" page or None
+# if DNS-level NXDOMAIN is the only reliable signal). Fingerprints are the small,
+# widely-published strings used by community tools such as can-i-take-over-xyz.
+TAKEOVER_FINGERPRINTS = [
+    ("github.io", "GitHub Pages", b"There isn't a GitHub Pages site here"),
+    ("herokuapp.com", "Heroku", b"No such app"),
+    ("herokudns.com", "Heroku", b"No such app"),
+    ("s3.amazonaws.com", "AWS S3", b"NoSuchBucket"),
+    ("s3-website", "AWS S3", b"NoSuchBucket"),
+    ("azurewebsites.net", "Azure Web Apps", b"404 Web Site not found"),
+    ("bitbucket.io", "Bitbucket Pages", b"Repository not found"),
+    ("wordpress.com", "WordPress.com", b"doesn't exist"),
+    ("surge.sh", "Surge.sh", b"project not found"),
+    ("fastly.net", "Fastly", b"unknown domain"),
+    ("pantheonsite.io", "Pantheon", b"The gods are wise"),
+    ("zendesk.com", "Zendesk", b"Help Center Closed"),
+    ("myshopify.com", "Shopify", b"Sorry, this shop is currently unavailable"),
+    ("helpscoutdocs.com", "Help Scout Docs", b"No settings were found for this company"),
+    ("unbouncepages.com", "Unbounce", b"The requested URL was not found on this server"),
+    ("ghost.io", "Ghost(Pro)", b"The thing you were looking for is no longer here"),
+    ("readme.io", "ReadMe.io", b"Project doesnt exist"),
+    ("statuspage.io", "Statuspage", None),
+    ("cloudapp.net", "Azure Cloud Service", None),
+]
+
+
+def check_subdomain_takeover(f, client, host, passive):
+    """DNS-only: flag a dangling CNAME to a known cloud service. If the CNAME target
+    itself is NXDOMAIN that is reported immediately (zero requests to the target).
+    Otherwise (the common case - shared/anycast infra that always answers), a single
+    GET to the target confirms via the service's own published 'unclaimed' fingerprint.
+    Runs even when a host has no normal A/AAAA record, which is exactly the situation
+    a dangling CNAME produces."""
+    if _is_ip(host):
+        return
+    rcode, cnames = dns_query(host, "CNAME")
+    if not cnames:
+        return
+    target = cnames[-1].rstrip(".")
+    match = next((m for m in TAKEOVER_FINGERPRINTS if target.lower().endswith(m[0])), None)
+    if not match:
+        return
+    _, service, fingerprint = match
+
+    trcode, _ = dns_query(target, "A")
+    if trcode == 3:
+        f.add("high", "Candidate subdomain takeover (dangling CNAME, NXDOMAIN)", host,
+              f"dns:{host} CNAME {target}",
+              f"'{host}' has a CNAME to '{target}' ({service}), and that name does not "
+              "resolve (NXDOMAIN) at all. This is the classic dangling-DNS takeover "
+              "pattern. Verify by registering/claiming the resource yourself on the "
+              "provider before reporting, per program rules - never claim a resource "
+              "you intend to keep or use maliciously.",
+              f"Remove the CNAME for '{host}' or re-claim the {service} resource.")
+        return
+
+    if passive or not fingerprint:
+        return
+    for scheme in ("https", "http"):
+        r = client.request(host, "/", scheme)
+        if r.status and r.body and fingerprint in r.body:
+            f.add("high", f"Candidate subdomain takeover ({service} fingerprint matched)",
+                  host, r.url,
+                  f"'{host}' CNAMEs to '{target}' and the page content matches {service}'s "
+                  f"published 'unclaimed resource' fingerprint ({fingerprint.decode()!r}). "
+                  "Verify manually before reporting.",
+                  f"Remove the CNAME for '{host}' or re-claim the {service} resource.")
+            return
 
 
 SEC_HEADERS = [
@@ -557,6 +725,10 @@ def run_poc_checks(f, client, host, scheme, body, final_url):
 
 def scan_host(host, client, f, passive, poc=False):
     info = {"host": host, "ips": [], "http": None, "https": None, "title": "", "server": ""}
+    try:
+        check_subdomain_takeover(f, client, host, passive)
+    except OutOfScope:
+        pass
     ips = resolve(host)
     info["ips"] = ips
     if not ips:
