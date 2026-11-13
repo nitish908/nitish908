@@ -6,8 +6,11 @@ AUTHORIZED bug bounty / vulnerability disclosure work.
 Design rules (ethical by construction):
   * Nothing is touched unless it matches your scope file (checked before EVERY request,
     including redirects, which are only followed while they stay in scope).
-  * Rate limited, single GETs only. No brute forcing, no fuzzing, no exploitation,
-    no credential guessing, no DoS-capable behaviour.
+  * Rate limited, GETs only (never POST/PUT/DELETE) - no state-changing requests, ever.
+  * No brute forcing, no parameter-name fuzzing, no credential guessing, no DoS-capable
+    behaviour, no data extraction. The optional --poc checks only CONFIRM that a parameter
+    the app itself already exposes (via a link or GET form on its own homepage) is
+    vulnerable; they never guess parameter names and never read/exfiltrate real data.
   * Secrets that happen to be exposed (e.g. .env) are never stored - only the fact.
   * Every request is written to an audit log so you can prove what you did.
   * Python 3.8+ standard library only. Works on any Linux, Kali, WSL.
@@ -17,10 +20,12 @@ Findings are LEADS. Always validate manually and read the program policy before 
 import argparse
 import concurrent.futures as cf
 import datetime as dt
+import html as htmlmod
 import http.client
 import ipaddress
 import json
 import os
+import random
 import re
 import socket
 import ssl
@@ -406,7 +411,151 @@ def check_tls(f, host, cert_error_seen, port=443):
         pass
 
 
-def scan_host(host, client, f, passive):
+# --------------------------------------------------------------------- PoC checks
+# These exist to CONFIRM a finding, not to find new attack surface. They only ever
+# touch GET parameters the application itself already exposes on its own homepage
+# (via <a href> links or <form method="get">) - never a guessed/fuzzed name - and
+# they only ever send a single harmless GET per test. No data is extracted, no
+# state is changed, nothing is written anywhere but the in-memory finding.
+
+REDIRECT_PARAM_RE = re.compile(r"^(url|u|redirect|redirect_uri|redir|return|return_?url|"
+                                r"next|dest|destination|target|out|continue|goto|to|r)$", re.I)
+
+
+def harvest_get_params(base_url, body, max_params=15):
+    """Extract (full_url, param_name, original_value) triples for GET params the
+    page itself already links to or submits - same host only, no guessing."""
+    try:
+        text = body.decode("utf-8", "replace")
+    except Exception:
+        return []
+    base = urllib.parse.urlparse(base_url)
+    found = {}
+
+    for m in re.finditer(r'''<a\s[^>]*href=["']([^"'>]+)["']''', text, re.I):
+        found[htmlmod.unescape(m.group(1))] = None
+    for fm in re.finditer(r'''<form\b[^>]*>(.*?)</form>''', text, re.I | re.S):
+        tag, inner = fm.group(0), fm.group(1)
+        method = (re.search(r'method=["\']?(\w+)', tag, re.I) or ["", "get"])[1].lower() \
+            if re.search(r'method=["\']?(\w+)', tag, re.I) else "get"
+        if method != "get":
+            continue  # never touch state-changing (POST/PUT) forms
+        action = re.search(r'''action=["']([^"'>]*)["']''', tag, re.I)
+        action = htmlmod.unescape(action.group(1)) if action else ""
+        names = re.findall(r'''<input\b[^>]*name=["']([^"'>]+)["']''', inner, re.I)
+        if names:
+            q = "&".join(f"{n}=test" for n in names)
+            found[(action or "") + ("&" if "?" in (action or "") else "?") + q] = None
+
+    out, seen_params = [], set()
+    for link in found:
+        full = urllib.parse.urljoin(base_url, link)
+        u = urllib.parse.urlparse(full)
+        if u.hostname != base.hostname or u.scheme not in ("http", "https"):
+            continue
+        qs = urllib.parse.parse_qsl(u.query, keep_blank_values=True)
+        for name, val in qs:
+            key = (u.path, name)
+            if key in seen_params:
+                continue
+            seen_params.add(key)
+            out.append((full, name, val))
+            if len(out) >= max_params:
+                return out
+    return out
+
+
+def _swap_param(full_url, name, new_value):
+    u = urllib.parse.urlparse(full_url)
+    qs = urllib.parse.parse_qsl(u.query, keep_blank_values=True)
+    qs = [(n, new_value if n == name else v) for n, v in qs]
+    return u._replace(query=urllib.parse.urlencode(qs))._replace(path=u.path or "/").geturl()
+
+
+def check_reflected_xss(f, client, host, scheme, params):
+    marker = f"bbhuntXSS{random.randint(100000, 999999)}"
+    payload = f'"><bbhx>{marker}</bbhx>'
+    for full_url, name, _ in params:
+        test_url = _swap_param(full_url, name, payload)
+        path = urllib.parse.urlparse(test_url).path or "/"
+        qpath = path + "?" + urllib.parse.urlparse(test_url).query
+        r = client.request(host, qpath, scheme)
+        if r.status != 200 or not r.body:
+            continue
+        body = r.body.decode("utf-8", "replace")
+        if f"<bbhx>{marker}</bbhx>" in body:  # present verbatim = not HTML-escaped
+            f.add("high", "Reflected XSS confirmed", host, r.url,
+                  f"Parameter '{name}' reflects an unescaped '<script-breaking>' marker "
+                  f"({marker}) directly into the HTML response - proof-of-concept only, "
+                  "no cookies/sessions were touched.",
+                  "HTML-encode all user input before reflecting it into HTML context; "
+                  "add a CSP as defence in depth.")
+
+
+def check_open_redirect(f, client, host, scheme, params):
+    target = "https://bbhunt-redirect-test.invalid/"
+    for full_url, name, _ in params:
+        if not REDIRECT_PARAM_RE.match(name):
+            continue  # only test parameters that already look redirect-shaped
+        test_url = _swap_param(full_url, name, target)
+        u = urllib.parse.urlparse(test_url)
+        qpath = (u.path or "/") + "?" + u.query
+        r = client.request(host, qpath, scheme)
+        loc = r.header("location") or ""
+        if r.status in (301, 302, 303, 307, 308) and loc.rstrip("/").lower() == target.rstrip("/"):
+            f.add("medium", "Open redirect confirmed", host, r.url,
+                  f"Parameter '{name}' redirects to an arbitrary external URL ({target}).",
+                  "Validate redirect targets against an allow-list of paths/hosts.")
+
+
+SQLI_TRUE = "' AND '1'='1"
+SQLI_FALSE = "' AND '1'='2"
+SQLI_ERROR_SIGNS = (b"sql syntax", b"mysql_fetch", b"syntax error", b"ora-01756",
+                    b"unclosed quotation", b"sqlite3.operationalerror", b"pg::syntaxerror",
+                    b"you have an error in your sql")
+
+
+def check_sqli_boolean(f, client, host, scheme, params):
+    for full_url, name, orig in params:
+        base = _swap_param(full_url, name, orig)
+        true_u = _swap_param(full_url, name, orig + SQLI_TRUE)
+        false_u = _swap_param(full_url, name, orig + SQLI_FALSE)
+        results = {}
+        for label, u in (("base", base), ("true", true_u), ("false", false_u)):
+            up = urllib.parse.urlparse(u)
+            r = client.request(host, (up.path or "/") + "?" + up.query, scheme)
+            results[label] = r
+        b_, t_, fl = results["base"], results["true"], results["false"]
+        if not (b_.status and t_.status and fl.status):
+            continue
+        if any(any(sig in r.body.lower() for sig in SQLI_ERROR_SIGNS) for r in (t_, fl)):
+            f.add("high", "Possible SQL injection (DB error disclosed)", host, t_.url,
+                  f"Parameter '{name}': a quote-containing value triggered a database "
+                  "error message in the response body. LEAD ONLY - verify manually, "
+                  "do not attempt data extraction.",
+                  "Use parameterised queries / prepared statements everywhere.")
+            continue
+        len_b, len_t, len_f = len(b_.body), len(t_.body), len(fl.body)
+        if len_t and abs(len_t - len_b) < 5 and abs(len_t - len_f) > 30:
+            f.add("high", "Possible boolean-based SQL injection", host, t_.url,
+                  f"Parameter '{name}': the always-true variant's response "
+                  f"({len_t} bytes) matches the baseline ({len_b} bytes) while the "
+                  f"always-false variant differs significantly ({len_f} bytes). "
+                  "LEAD ONLY - confirm manually with a second, independent pair of "
+                  "payloads before reporting.",
+                  "Use parameterised queries / prepared statements everywhere.")
+
+
+def run_poc_checks(f, client, host, scheme, body, final_url):
+    params = harvest_get_params(final_url, body)
+    if not params:
+        return
+    check_reflected_xss(f, client, host, scheme, params)
+    check_open_redirect(f, client, host, scheme, params)
+    check_sqli_boolean(f, client, host, scheme, params)
+
+
+def scan_host(host, client, f, passive, poc=False):
     info = {"host": host, "ips": [], "http": None, "https": None, "title": "", "server": ""}
     ips = resolve(host)
     info["ips"] = ips
@@ -448,6 +597,8 @@ def scan_host(host, client, f, passive):
     check_exposures(f, client, host, scheme)
     if is_https or cert_err:
         check_tls(f, host, cert_err, client.ports["https"])
+    if poc:
+        run_poc_checks(f, client, host, scheme, live.body, live.url)
     return info
 
 
@@ -521,14 +672,23 @@ def cmd_scan(a):
         if not scope.allowed(t):
             sys.exit(f"REFUSING: '{t}' is not in scope per {a.scope}")
 
+    if a.poc and a.passive:
+        sys.exit("--poc and --passive are mutually exclusive (PoC checks must contact the target).")
+
     print(f"Program : {scope.program or '(unnamed)'}")
     print(f"Targets : {', '.join(targets)}")
-    print(f"Mode    : {'PASSIVE' if a.passive else 'active, low-impact'}  rate={a.rate}/s workers={a.workers}")
+    print(f"Mode    : {'PASSIVE' if a.passive else 'active, low-impact'}  rate={a.rate}/s workers={a.workers}"
+          + ("  +PoC(xss,redirect,sqli-boolean)" if a.poc else ""))
     if not a.yes:
         if not sys.stdin.isatty():
             sys.exit("Non-interactive: pass --yes to confirm you are authorized to test these targets.")
         ans = input("Do you have explicit authorization (bug bounty / VDP / written permission) "
                     "to test these targets? Type 'yes': ")
+        if ans.strip().lower() != "yes":
+            sys.exit("Aborted.")
+    if a.poc and not a.yes:
+        ans = input("--poc sends crafted (but non-destructive, GET-only) payloads to confirm "
+                    "findings. Continue? Type 'yes': ")
         if ans.strip().lower() != "yes":
             sys.exit("Aborted.")
 
@@ -557,7 +717,7 @@ def cmd_scan(a):
     results = []
     try:
         with cf.ThreadPoolExecutor(max_workers=a.workers) as ex:
-            futs = {ex.submit(scan_host, h, client, findings, a.passive): h for h in sorted(hosts)}
+            futs = {ex.submit(scan_host, h, client, findings, a.passive, a.poc): h for h in sorted(hosts)}
             for fut in cf.as_completed(futs):
                 h = futs[fut]
                 try:
@@ -571,7 +731,7 @@ def cmd_scan(a):
     except KeyboardInterrupt:
         print("\n[!] Interrupted - writing partial report.")
 
-    meta = {"program": scope.program, "targets": targets, "passive": a.passive,
+    meta = {"program": scope.program, "targets": targets, "passive": a.passive, "poc": a.poc,
             "started": started.isoformat(timespec="seconds"),
             "finished": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             "requests": client.count, "tool": f"bbhunt {VERSION}"}
@@ -604,6 +764,10 @@ def main():
                    help="in-scope host/domain/IP (repeatable)")
     s.add_argument("--handle", default="", help="your researcher handle (sent in UA and X-Bug-Bounty header)")
     s.add_argument("--passive", action="store_true", help="DNS + certificate transparency only; never contact targets over HTTP")
+    s.add_argument("--poc", action="store_true",
+                   help="also run non-destructive PoC confirmation (reflected XSS, open redirect, "
+                        "boolean SQLi) against GET parameters the homepage itself already exposes. "
+                        "GET-only, never guesses parameter names, never extracts data.")
     s.add_argument("--no-subdomains", action="store_true", help="skip crt.sh subdomain discovery")
     s.add_argument("--rate", type=float, default=2.0, help="max requests/second overall (default 2)")
     s.add_argument("--workers", type=int, default=4)

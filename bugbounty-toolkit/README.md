@@ -13,7 +13,27 @@ Pure Python 3.8+ standard library – nothing to install on Kali, Ubuntu, Debian
 | Safety | Rate limit (default 2 req/s), identifying User-Agent + `X-Bug-Bounty` header, secrets never saved, full JSONL audit log |
 | Output | `report.md`, `report.json`, `audit.log.jsonl` in `reports/<timestamp>-<target>/` |
 
-It deliberately does **not** brute force, fuzz, exploit, guess credentials, or do anything DoS-capable.
+It deliberately does **not** brute force parameter names, guess credentials, extract data, or do
+anything DoS-capable or state-changing (it never sends POST/PUT/DELETE).
+
+## Optional PoC confirmation (`--poc`)
+By default `scan` only reports *indicators* (missing headers, exposed files, etc.). Pass `--poc` to
+also **confirm** three classic bug classes with a harmless, single-GET-per-test proof of concept:
+
+| Check | What it does | Severity if confirmed |
+|---|---|---|
+| Reflected XSS | Sends a unique, harmless marker (`"><bbhx>...</bbhx>`) into a GET parameter and checks it comes back **unescaped**. No JS executes, no cookies touched. | High |
+| Open redirect | Swaps a redirect-shaped parameter (`redirect`, `next`, `url`, `return`, ...) for an external test URL and checks the server actually redirects there. | Medium |
+| Boolean/error-based SQLi | Sends an `AND '1'='1'` / `AND '1'='2'` pair and compares response bytes/DB-error strings to the baseline. Confirmation only — never extracts a single row of real data. | High (flagged as a lead to double-check, not a certainty) |
+
+Crucially, `--poc` never guesses parameter names: it only tests GET parameters the application
+*itself already exposes* via a link or `<form method="get">` on its own homepage, and it skips any
+form that isn't GET (so nothing state-changing is ever touched). It requires an extra explicit
+confirmation (or `--yes`) and is refused together with `--passive`.
+
+This is still **not** an exploitation framework. It will not do RCE chains, data dumps, auth bypass,
+file writes, or anything beyond proving a bug fires. Use it only within the scope and rules the
+program authorizes, and always verify its findings by hand before reporting.
 
 ## Quick start (WSL / Kali / any Linux)
 ```bash
@@ -22,10 +42,11 @@ python3 bbhunt.py init                       # creates scope.txt – edit it to 
 python3 bbhunt.py check-scope --scope scope.txt example.com admin.example.com
 python3 bbhunt.py scan --scope scope.txt -t example.com --handle your_h1_username
 python3 bbhunt.py scan --scope scope.txt -t example.com --passive      # recon only
+python3 bbhunt.py scan --scope scope.txt -t example.com --poc          # + non-destructive PoC checks
 ```
 Optional: `sudo ln -s "$PWD/bbhunt.py" /usr/local/bin/bbhunt`
 
-Useful flags: `--rate 1` (slower), `--no-subdomains`, `--max-hosts`, `--http-port/--https-port` (non-standard ports), `--yes` (skip the authorization prompt for scripts).
+Useful flags: `--rate 1` (slower), `--no-subdomains`, `--max-hosts`, `--http-port/--https-port` (non-standard ports), `--yes` (skip the authorization prompts for scripts).
 
 ## Ground rules
 1. Only test assets the program lists as in scope; copy its scope rules into `scope.txt` exactly.
