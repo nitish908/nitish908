@@ -1,0 +1,46 @@
+<dashboard version="1.1">
+  <label>About</label>
+  <description>What this app reads, what it detects, and its limits.</description>
+  <row>
+    <panel>
+      <html>
+        <h3>What it maps</h3>
+        <p>Saved searches and alerts, dashboards (Simple XML and Dashboard Studio), macros (including argument counts),
+        lookup definitions and files, KV store collections, event types, data models and the apps they live in. The
+        links come from reading the SPL, XML and definitions: <code>`macro(args)`</code>, <code>lookup</code>,
+        <code>inputlookup</code>, <code>outputlookup</code>, <code>savedsearch</code>, <code>loadjob savedsearch=</code>,
+        <code>datamodel</code>, <code>pivot</code>, <code>tstats ... from datamodel=</code>, <code>from lookup:</code>,
+        <code>eventtype=</code> (wildcards too), dashboard <code>&lt;search ref&gt;</code>, lookup definitions to files and
+        collections, and data model lookups.</p>
+
+        <h3>How it respects Splunk's rules</h3>
+        <ul>
+          <li>It reads everything through the REST API <b>as you</b>. You only see objects your role can read.</li>
+          <li>References are resolved the way Splunk does: same app first, then globally shared objects.
+              An object that exists in another app with app-level sharing is reported as <i>not shared</i>.</li>
+          <li>Results are cached for 5 minutes per user under <code>$$SPLUNK_HOME/var/run/splunk/ko_dependency_mapper</code>
+              (permissions 0600). Add <code>refresh=true</code> to bypass.</li>
+        </ul>
+
+        <h3>Limits to keep in mind</h3>
+        <ul>
+          <li>The analysis is static. It cannot follow names built at run time (<code>$$token$$</code>, <code>map</code>
+              with computed searches, <code>| rest</code>-driven logic), and an unused object may still be used from the search bar.</li>
+          <li>Not covered: field extractions and transforms other than lookups, workflow actions, tags, and objects in
+              apps or sharing levels your role cannot read.</li>
+          <li>Run as an admin-level role for the full picture. Broken-reference results depend on what you can see.</li>
+        </ul>
+
+        <h3>Use it from the search bar</h3>
+<pre>| kodeps mode=impact target="my_macro" target_type=macro
+| kodeps mode=unused audit_days=30
+| kodeps mode=cycles
+| kodeps mode=broken app=my_app
+| kodeps mode=app_exports app=my_app
+| kodeps mode=summary source=sample</pre>
+        <p>Run <code>| kodeps mode=summary source=sample</code> or choose <i>Sample data</i> in any dashboard to explore a
+        built-in demo estate with loops, broken references and unused objects.</p>
+      </html>
+    </panel>
+  </row>
+</dashboard>

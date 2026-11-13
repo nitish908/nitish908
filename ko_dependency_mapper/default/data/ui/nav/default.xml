@@ -1,0 +1,11 @@
+<nav search_view="search" color="#2563eb">
+  <view name="overview" default="true" />
+  <view name="dependency_map" />
+  <view name="impact_analysis" />
+  <view name="unused_objects" />
+  <view name="circular_dependencies" />
+  <view name="broken_references" />
+  <view name="upgrade_impact_report" />
+  <view name="about" />
+  <view name="search" />
+</nav>

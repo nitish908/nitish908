@@ -1,0 +1,5 @@
+bin/lib/splunklib is the Splunk SDK for Python, version 2.1.1, bundled unmodified.
+Copyright (c) Splunk, Inc. Licensed under the Apache License, Version 2.0:
+http://www.apache.org/licenses/LICENSE-2.0
+Source: https://github.com/splunk/splunk-sdk-python
+The 2.x line is used (not 3.x) so the app runs on Splunk's bundled Python 3.7/3.9 as well as 3.13.

@@ -1,0 +1,73 @@
+<form version="1.1">
+  <label>Circular Dependencies</label>
+  <description>Objects that depend on themselves, directly or through a chain. Splunk cannot expand these, so searches that use them fail.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="src" searchWhenChanged="true">
+      <label>Data</label>
+      <choice value="live">Live estate</choice>
+      <choice value="sample">Sample data (demo)</choice>
+      <default>live</default>
+      <initialValue>live</initialValue>
+    </input>
+    <input type="dropdown" token="app" searchWhenChanged="true">
+      <label>App</label>
+      <choice value="*">All apps</choice>
+      <default>*</default>
+      <initialValue>*</initialValue>
+      <fieldForLabel>app</fieldForLabel>
+      <fieldForValue>app</fieldForValue>
+      <search>
+        <query>| kodeps mode=app_summary source=$src$ ignore_apps=none | sort app | fields app</query>
+        <earliest>-1m</earliest>
+        <latest>now</latest>
+      </search>
+    </input>
+  </fieldset>
+  <search id="cycles">
+    <query>| kodeps mode=cycles source=$src$ app="$app$" | eval focus=mvindex(split(members, "; "), 0)</query>
+    <earliest>-1m</earliest>
+    <latest>now</latest>
+  </search>
+  <row>
+    <panel>
+      <single>
+        <title>Circular groups</title>
+        <search base="cycles"><query>| stats count | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xd93f3c"]</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Objects involved</title>
+        <search base="cycles"><query>| stats sum(size) AS objects | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Spanning several apps</title>
+        <search base="cycles"><query>| where cross_app=1 | stats count | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">hardest to spot</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Circular dependency groups</title>
+      <html><p>Each row is a group of objects that depend on each other. <i>Example</i> is one concrete loop; larger
+      groups can contain several. Click a row to open the map around it.</p></html>
+      <table>
+        <search base="cycles"><query>| table cycle_id size example apps types effect</query></search>
+        <option name="count">20</option>
+        <option name="drilldown">row</option>
+        <option name="wrap">true</option>
+        <drilldown><link target="_self">dependency_map?form.src=$form.src$&amp;form.target=$row.focus|u$&amp;form.depth=3</link></drilldown>
+      </table>
+    </panel>
+  </row>
+</form>

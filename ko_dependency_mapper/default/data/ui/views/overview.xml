@@ -1,0 +1,146 @@
+<form version="1.1">
+  <label>Overview</label>
+  <description>How your knowledge objects depend on each other, and where the risk is. Everything shown respects your own permissions.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="src" searchWhenChanged="true">
+      <label>Data</label>
+      <choice value="live">Live estate</choice>
+      <choice value="sample">Sample data (demo)</choice>
+      <default>live</default>
+      <initialValue>live</initialValue>
+    </input>
+  </fieldset>
+  <search id="summary">
+    <query>| kodeps mode=summary source=$src$</query>
+    <earliest>-1m</earliest>
+    <latest>now</latest>
+  </search>
+  <row>
+    <panel>
+      <single>
+        <title>Knowledge objects</title>
+        <search base="summary"><query>| fields objects</query></search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">across all apps you can see</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Dependencies</title>
+        <search base="summary"><query>| fields dependencies</query></search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">object-to-object links</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Cross-app dependencies</title>
+        <search base="summary"><query>| fields cross_app_dependencies</query></search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">links that cross an app boundary</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Unused candidates</title>
+        <search base="summary"><query>| fields unused_candidates</query></search>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xf1813f"]</option>
+        <option name="underLabel">click to review</option>
+        <drilldown><link target="_self">unused_objects?form.src=$form.src$</link></drilldown>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Circular dependency groups</title>
+        <search base="summary"><query>| fields circular_groups</query></search>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xd93f3c"]</option>
+        <option name="underLabel">click to review</option>
+        <drilldown><link target="_self">circular_dependencies?form.src=$form.src$</link></drilldown>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Broken references</title>
+        <search base="summary"><query>| fields broken_references</query></search>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xd93f3c"]</option>
+        <option name="underLabel">click to review</option>
+        <drilldown><link target="_self">broken_references?form.src=$form.src$</link></drilldown>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Objects by type</title>
+      <chart>
+        <search base="summary">
+          <query>| fields saved_searches dashboards macros lookup_definitions lookup_files kv_store_collections event_types data_models | transpose | rename column AS type, "row 1" AS objects | sort - objects</query>
+        </search>
+        <option name="charting.chart">bar</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="charting.axisTitleX.visibility">collapsed</option>
+        <option name="charting.axisTitleY.visibility">collapsed</option>
+        <option name="drilldown">none</option>
+        <option name="height">300</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Largest blast radius</title>
+      <html><p>Objects whose change would affect the most live content. Click one for its impact analysis.</p></html>
+      <table>
+        <search>
+          <query>| kodeps mode=top limit=12 source=$src$ | table id name type app direct_dependents total_dependents user_facing_impacted dependent_apps</query>
+          <earliest>-1m</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="count">12</option>
+        <option name="drilldown">row</option>
+        <option name="wrap">true</option>
+        <fields>["name","type","app","direct_dependents","total_dependents","user_facing_impacted","dependent_apps"]</fields>
+        <drilldown><link target="_self">impact_analysis?form.src=$form.src$&amp;form.target=$row.id|u$</link></drilldown>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Upgrade risk by app</title>
+      <html><p>Apps ranked by how much else depends on them. Click an app for its pre-upgrade impact report.</p></html>
+      <table>
+        <search>
+          <query>| kodeps mode=app_summary source=$src$</query>
+          <earliest>-1m</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">row</option>
+        <fields>["app","risk","risk_score","objects","exported_objects","external_dependents","dependent_apps","imported_objects","broken_refs","cycles"]</fields>
+        <format type="color" field="risk">
+          <colorPalette type="map">{"high":#D93F3C,"medium":#F1813F,"low":#118832}</colorPalette>
+        </format>
+        <drilldown><link target="_self">upgrade_impact_report?form.src=$form.src$&amp;form.app=$row.app|u$</link></drilldown>
+      </table>
+    </panel>
+    <panel>
+      <title>Cross-app dependencies</title>
+      <html><p>Which apps use objects that live in other apps</p></html>
+      <table>
+        <search>
+          <query>| kodeps mode=apps source=$src$ | sort - edges</query>
+          <earliest>-1m</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">none</option>
+        <fields>["src_app","dst_app","edges","objects_used"]</fields>
+      </table>
+    </panel>
+  </row>
+</form>

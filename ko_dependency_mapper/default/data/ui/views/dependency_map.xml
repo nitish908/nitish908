@@ -1,0 +1,95 @@
+<form version="1.1" script="dep_graph.js" stylesheet="dep_graph.css">
+  <label>Dependency Map</label>
+  <description>Interactive map of how saved searches, dashboards, macros, lookups, event types and data models depend on each other.</description>
+  <fieldset submitButton="true" autoRun="true">
+    <input type="dropdown" token="src" searchWhenChanged="false">
+      <label>Data</label>
+      <choice value="live">Live estate</choice>
+      <choice value="sample">Sample data (demo)</choice>
+      <default>live</default>
+      <initialValue>live</initialValue>
+    </input>
+    <input type="dropdown" token="app" searchWhenChanged="false">
+      <label>App</label>
+      <choice value="*">All apps</choice>
+      <default>*</default>
+      <initialValue>*</initialValue>
+      <fieldForLabel>app</fieldForLabel>
+      <fieldForValue>app</fieldForValue>
+      <search>
+        <query>| kodeps mode=app_summary source=$src$ ignore_apps=none | sort app | fields app</query>
+        <earliest>-1m</earliest>
+        <latest>now</latest>
+      </search>
+    </input>
+    <input type="multiselect" token="types" searchWhenChanged="false">
+      <label>Object types</label>
+      <choice value="*">All types</choice>
+      <choice value="savedsearch">Saved searches</choice>
+      <choice value="dashboard">Dashboards</choice>
+      <choice value="macro">Macros</choice>
+      <choice value="lookup_def">Lookup definitions</choice>
+      <choice value="lookup_file">Lookup files</choice>
+      <choice value="kvstore">KV store collections</choice>
+      <choice value="eventtype">Event types</choice>
+      <choice value="datamodel">Data models</choice>
+      <default>*</default>
+      <initialValue>*</initialValue>
+      <delimiter>,</delimiter>
+    </input>
+    <input type="text" token="target" searchWhenChanged="false">
+      <label>Focus on object (name or id)</label>
+      <default></default>
+    </input>
+    <input type="dropdown" token="direction" searchWhenChanged="false">
+      <label>Focus direction</label>
+      <choice value="both">Both ways</choice>
+      <choice value="dependents">What depends on it</choice>
+      <choice value="dependencies">What it depends on</choice>
+      <default>both</default>
+      <initialValue>both</initialValue>
+    </input>
+    <input type="dropdown" token="depth" searchWhenChanged="false">
+      <label>Focus depth</label>
+      <choice value="1">1 hop</choice>
+      <choice value="2">2 hops</choice>
+      <choice value="3">3 hops</choice>
+      <choice value="5">5 hops</choice>
+      <choice value="10">10 hops</choice>
+      <default>2</default>
+      <initialValue>2</initialValue>
+    </input>
+    <input type="dropdown" token="limit" searchWhenChanged="false">
+      <label>Max objects</label>
+      <choice value="100">100</choice>
+      <choice value="300">300</choice>
+      <choice value="600">600</choice>
+      <choice value="1000">1000</choice>
+      <default>300</default>
+      <initialValue>300</initialValue>
+    </input>
+    <input type="checkbox" token="hide_isolated" searchWhenChanged="false">
+      <label>Options</label>
+      <choice value="true">Hide objects with no dependencies</choice>
+      <default></default>
+      <delimiter> </delimiter>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <html>
+        <div id="ko-graph">Loading the dependency map...</div>
+      </html>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <html>
+        <p><b>Reading the map.</b> An arrow from A to B means A depends on B, so changing or removing B can break A.
+        Without a focus object the map shows the best connected objects (or one app and its neighbours);
+        type an object name or id into <i>Focus on object</i>, or double-click a node, to explore its surroundings.
+        Brown arrows cross an app boundary.</p>
+      </html>
+    </panel>
+  </row>
+</form>

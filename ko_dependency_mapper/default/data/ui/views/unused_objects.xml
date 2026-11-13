@@ -1,0 +1,119 @@
+<form version="1.1">
+  <label>Unused Objects</label>
+  <description>Knowledge objects that nothing live depends on: cleanup candidates.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="src" searchWhenChanged="true">
+      <label>Data</label>
+      <choice value="live">Live estate</choice>
+      <choice value="sample">Sample data (demo)</choice>
+      <default>live</default>
+      <initialValue>live</initialValue>
+    </input>
+    <input type="dropdown" token="app" searchWhenChanged="true">
+      <label>App</label>
+      <choice value="*">All apps</choice>
+      <default>*</default>
+      <initialValue>*</initialValue>
+      <fieldForLabel>app</fieldForLabel>
+      <fieldForValue>app</fieldForValue>
+      <search>
+        <query>| kodeps mode=app_summary source=$src$ ignore_apps=none | sort app | fields app</query>
+        <earliest>-1m</earliest>
+        <latest>now</latest>
+      </search>
+    </input>
+    <input type="dropdown" token="type" searchWhenChanged="true">
+      <label>Type</label>
+      <choice value="*">All types</choice>
+      <choice value="savedsearch">Saved searches</choice>
+      <choice value="dashboard">Dashboards</choice>
+      <choice value="macro">Macros</choice>
+      <choice value="lookup_def">Lookup definitions</choice>
+      <choice value="lookup_file">Lookup files</choice>
+      <choice value="kvstore">KV store collections</choice>
+      <choice value="eventtype">Event types</choice>
+      <choice value="datamodel">Data models</choice>
+      <default>*</default>
+      <initialValue>*</initialValue>
+    </input>
+    <input type="dropdown" token="audit_days" searchWhenChanged="true">
+      <label>Check ad hoc use in audit log</label>
+      <choice value="0">No (static analysis only)</choice>
+      <choice value="7">Last 7 days</choice>
+      <choice value="30">Last 30 days</choice>
+      <choice value="90">Last 90 days</choice>
+      <default>0</default>
+      <initialValue>0</initialValue>
+    </input>
+  </fieldset>
+  <search id="unused">
+    <query>| kodeps mode=unused source=$src$ app="$app$" audit_days=$audit_days$ | search type="$type$"</query>
+    <earliest>-1m</earliest>
+    <latest>now</latest>
+  </search>
+  <row>
+    <panel>
+      <html>
+        <p><b>How this works.</b> Live entry points are enabled dashboards, scheduled searches and alerts, accelerated
+        data models and reports, and automatic lookups. An object is a <i>candidate</i> when none of them reach it,
+        directly or through other objects. Objects used only by disabled or unused things count too.</p>
+        <p>The analysis is static, so it cannot see someone typing a macro into the search bar. Turn on the audit log
+        check to rule that out: objects used ad hoc are reported as <code>adhoc_only</code> and their confidence is
+        not shown as high. Always review before deleting.</p>
+      </html>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <single>
+        <title>Unused candidates</title>
+        <search base="unused"><query>| search status=unused | stats count | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+        <option name="useColors">1</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[0]</option>
+        <option name="rangeColors">["0x118832","0xf1813f"]</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Used only ad hoc</title>
+        <search base="unused"><query>| search status=adhoc_only | stats count | fillnull value=0</query></search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">needs audit log check</option>
+      </single>
+    </panel>
+    <panel>
+      <chart>
+        <title>Candidates by type</title>
+        <search base="unused"><query>| stats count by type | sort - count</query></search>
+        <option name="charting.chart">pie</option>
+        <option name="drilldown">none</option>
+        <option name="height">200</option>
+      </chart>
+    </panel>
+    <panel>
+      <chart>
+        <title>Candidates by app</title>
+        <search base="unused"><query>| stats count by app | sort - count | head 10</query></search>
+        <option name="charting.chart">bar</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="drilldown">none</option>
+        <option name="height">200</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Candidates</title>
+      <html><p>Click a row to see what it is connected to on the map.</p></html>
+      <table>
+        <search base="unused"><query>| table type name app owner sharing status confidence reason referenced_by adhoc_hits disabled</query></search>
+        <option name="count">20</option>
+        <option name="drilldown">row</option>
+        <option name="wrap">true</option>
+        <drilldown><link target="_self">dependency_map?form.src=$form.src$&amp;form.target=$row.name|u$&amp;form.depth=2</link></drilldown>
+      </table>
+    </panel>
+  </row>
+</form>
