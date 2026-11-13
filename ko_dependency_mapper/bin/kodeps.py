@@ -175,7 +175,7 @@ class KoDepsCommand(GeneratingCommand):
 
     def _mode_graph(self, g):
         focus = self._targets(g) if self.target else []
-        types = [t.strip() for t in self.types.split(",") if t.strip()]
+        types = [t.strip() for t in self.types.split(",") if t.strip() and t.strip() != "*"]
         for t in types:
             if t not in K.ALL_TYPES:
                 raise ValueError("Unknown type %r. Choose from: %s" % (t, ", ".join(K.ALL_TYPES)))

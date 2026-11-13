@@ -543,7 +543,8 @@
                 var q = '| kodeps mode=graph source=' + esc(tokenVal('src', 'live'));
                 var app = tokenVal('app', '*'), types = tokenVal('types', '*'), target = tokenVal('target', '');
                 if (app !== '*') { q += ' app="' + esc(app) + '"'; }
-                if (types !== '*') { q += ' types="' + esc([].concat(types).join(',')) + '"'; }
+                var typeList = [].concat(types).join(',').split(/[,\s]+/).filter(function (t) { return t && t !== '*'; });
+                if (typeList.length) { q += ' types="' + esc(typeList.join(',')) + '"'; }
                 if (target !== '' && target !== '*') { q += ' target="' + esc(target) + '"'; }
                 q += ' direction=' + esc(tokenVal('direction', 'both'));
                 q += ' depth=' + parseInt(tokenVal('depth', '2'), 10);

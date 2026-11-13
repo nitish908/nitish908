@@ -165,6 +165,14 @@ class GraphMode(unittest.TestCase):
         _, msgs = sample("mode=graph", "types=macro,bogus")
         self.assertTrue(any("Unknown type" in t for _, t in msgs))
 
+    def test_star_inside_types_list_means_no_filter(self):
+        # the dashboard multiselect can send "*,macro" while "All types" is still ticked
+        rows, msgs = sample("mode=graph", "types=*,macro")
+        _, nodes, _ = self.split(rows)
+        self.assertEqual((msgs, {n["type"] for n in nodes}), ([], {"macro"}))
+        rows, msgs = sample("mode=graph", "types=*,*")
+        self.assertEqual(len(self.split(rows)[1]), 39)
+
     def test_limit_truncates_best_connected(self):
         rows, _ = sample("mode=graph", "limit=5")
         meta, nodes, _ = self.split(rows)
