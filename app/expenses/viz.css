@@ -1,0 +1,22 @@
+.viz-root {
+  --viz-in: #2a78d6;
+  --viz-out: #eb6834;
+  --viz-grid: #e4e4e0;
+  --viz-ink: #52514e;
+  --viz-surface: #fcfcfb;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    --viz-in: #3987e5;
+    --viz-out: #d95926;
+    --viz-grid: #2e2e2c;
+    --viz-ink: #c3c2b7;
+    --viz-surface: #1a1a19;
+  }
+}
+.viz-root .in { fill: var(--viz-in); background: var(--viz-in); }
+.viz-root .out { fill: var(--viz-out); background: var(--viz-out); }
+.viz-root .grid { stroke: var(--viz-grid); stroke-width: 1; }
+.viz-root .tick { fill: var(--viz-ink); font-size: 10px; }
+.viz-root .hit { fill: transparent; cursor: pointer; outline: none; }
+.viz-root .hit:hover, .viz-root .hit:focus-visible, .viz-root .hit[data-active="true"] { fill: var(--viz-grid); fill-opacity: 0.55; }

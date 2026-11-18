@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTxns } from "@/lib/expenses/store";
 import { CATEGORIES, type Direction, type Txn } from "@/lib/expenses/types";
+import Dashboard from "./Dashboard";
 import { fromCSV, newId, parseMessage, toCSV, todayISO, toISO } from "@/lib/expenses/parse";
 
 const inr = (n: number) =>
@@ -35,6 +36,7 @@ export default function ExpenseApp() {
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [menu, setMenu] = useState(false);
+  const [view, setView] = useState<"list" | "dash">("list");
   const [toast, setToast] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -140,6 +142,15 @@ export default function ExpenseApp() {
         </div>
       </header>
 
+      <div className="mx-4 mt-1 grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900" role="tablist">
+        {([["list", "Transactions"], ["dash", "Dashboard"]] as const).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`rounded-lg py-2 text-sm font-semibold ${view === k ? "bg-white shadow-sm dark:bg-zinc-800" : "text-zinc-600 dark:text-zinc-400"}`}>{l}</button>
+        ))}
+      </div>
+
+      {view === "dash" && <div className="pt-3"><Dashboard txns={txns} month={month} /></div>}
+
+      {view === "list" && <>
       <section className="grid grid-cols-2 gap-3 px-4 pt-2">
         <div className="rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-950/40">
           <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Money in</p>
@@ -199,6 +210,7 @@ export default function ExpenseApp() {
           </div>
         ))}
       </section>
+      </>}
 
       <button aria-label="Add transaction" onClick={() => setDraft(blank())} className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-5 z-20 h-14 w-14 rounded-full bg-blue-600 text-3xl text-white shadow-lg active:scale-95">+</button>
 

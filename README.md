@@ -22,6 +22,8 @@ Data is stored only in the browser's localStorage on your device.
 - Add entries manually, or paste a GPay / bank SMS to auto-fill amount,
   direction and person.
 - Monthly in / out / net totals, category breakdown, search and filters.
+- Dashboard tab: 6-month in vs out, daily spending, categories, top payees,
+  weekday pattern, and KPIs (avg/day, vs last month, savings rate).
 - Export / import CSV for backup (menu, top right).
 - Install: open `/expenses` on your phone, then "Add to Home screen".
 
