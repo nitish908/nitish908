@@ -41,7 +41,7 @@ export default function ExpenseApp() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
+    if ("serviceWorker" in navigator && !("Capacitor" in window)) {
       navigator.serviceWorker.register("/expenses-sw.js", { scope: "/expenses" }).catch(() => {});
     }
   }, []);

@@ -33,10 +33,17 @@ const securityHeaders = [
   },
 ];
 
-const nextConfig: NextConfig = {
-  async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
-  },
-};
+// BUILD_TARGET=app produces a fully static export that Capacitor wraps into
+// the Android app (see scripts/build-app.sh). Custom headers aren't supported
+// by static export, and the app is local-only anyway.
+const isApp = process.env.BUILD_TARGET === "app";
+
+const nextConfig: NextConfig = isApp
+  ? { output: "export", trailingSlash: true, images: { unoptimized: true } }
+  : {
+      async headers() {
+        return [{ source: "/(.*)", headers: securityHeaders }];
+      },
+    };
 
 export default nextConfig;
