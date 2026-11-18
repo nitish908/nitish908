@@ -1,0 +1,16 @@
+{
+  "name": "GPay Tracker",
+  "short_name": "GPay Tracker",
+  "description": "Track my GPay money in and out. Data stays on this device.",
+  "id": "/expenses",
+  "start_url": "/expenses",
+  "scope": "/expenses",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "icons": [
+    { "src": "/expenses-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/expenses-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

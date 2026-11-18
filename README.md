@@ -14,6 +14,17 @@ server. Everything runs client-side via `pdf-lib` and `pdfjs-dist`.
 - **PDF to JPG** (`/pdf-to-jpg`) — export every page as a JPG image.
 - **Images to PDF** (`/images-to-pdf`) — combine JPG/PNG images into a PDF.
 
+## GPay Tracker (`/expenses`)
+
+A private, installable phone app (PWA) for tracking money in and out.
+Data is stored only in the browser's localStorage on your device.
+
+- Add entries manually, or paste a GPay / bank SMS to auto-fill amount,
+  direction and person.
+- Monthly in / out / net totals, category breakdown, search and filters.
+- Export / import CSV for backup (menu, top right).
+- Install: open `/expenses` on your phone, then "Add to Home screen".
+
 ## Development
 
 ```bash
