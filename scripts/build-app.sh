@@ -6,13 +6,11 @@ cd "$(dirname "$0")/.."
 
 BUILD_TARGET=app npx next build
 
-# The app should open straight into the tracker, not the PDF toolkit home.
+# Capacitor serves index.html for every path without a file extension, so the
+# tracker must BE index.html (a redirect to /expenses/ would loop forever).
 for d in merge split rotate watermark compress pdf-to-jpg images-to-pdf; do rm -rf "out/$d"; done
 rm -f out/pdf.worker.min.mjs
-cat > out/index.html <<'HTML'
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<script>location.replace("/expenses/")</script>
-HTML
+cp out/expenses/index.html out/index.html
 
 npx cap sync android
 (cd android && ./gradlew assembleDebug)
