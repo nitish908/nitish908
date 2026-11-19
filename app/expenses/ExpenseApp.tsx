@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTxns } from "@/lib/expenses/store";
 import { CATEGORIES, type Direction, type Txn } from "@/lib/expenses/types";
 import Dashboard from "./Dashboard";
-import { fromCSV, newId, parseMessage, toCSV, todayISO, toISO } from "@/lib/expenses/parse";
+import { newId, parseMessage, todayISO, toISO } from "@/lib/expenses/parse";
+import { askSmsPermission, smsPermission, smsSupported, syncFromSms } from "@/lib/expenses/sms";
 
 const inr = (n: number) =>
   "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: n % 1 ? 2 : 0 });
@@ -38,7 +39,47 @@ export default function ExpenseApp() {
   const [menu, setMenu] = useState(false);
   const [view, setView] = useState<"list" | "dash">("list");
   const [toast, setToast] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [sms, setSms] = useState<"na" | "prompt" | "denied" | "on">("na");
+  const txnsRef = useRef<Txn[]>([]);
+  const busy = useRef(false);
+  useEffect(() => { txnsRef.current = txns; }, [txns]);
+
+  const scan = useCallback(async (opts?: { rescanDays?: number; quiet?: boolean }) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const added = await syncFromSms(txnsRef.current, opts?.rescanDays);
+      if (added.length) {
+        update((prev) => [...added, ...prev]);
+        setToast(`Added ${added.length} from messages`);
+      } else if (!opts?.quiet) setToast("No new payment messages");
+    } catch {
+      setToast("Couldn't read messages");
+    } finally {
+      busy.current = false;
+    }
+  }, [update]);
+
+  // Native app only: check SMS permission, scan on open and whenever the app comes back to the front.
+  useEffect(() => {
+    if (!ready || !smsSupported()) return;
+    let off = false;
+    (async () => {
+      const p = await smsPermission().catch(() => "denied" as const);
+      if (off) return;
+      if (p === "granted") { setSms("on"); await scan({ quiet: true }); }
+      else setSms(p === "denied" ? "denied" : "prompt");
+    })();
+    const onVis = () => { if (document.visibilityState === "visible") setSms((s) => { if (s === "on") void scan({ quiet: true }); return s; }); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { off = true; document.removeEventListener("visibilitychange", onVis); };
+  }, [ready, scan]);
+
+  async function enableSms() {
+    const ok = await askSmsPermission().catch(() => false);
+    setSms(ok ? "on" : "denied");
+    if (ok) await scan();
+  }
 
   useEffect(() => {
     if ("serviceWorker" in navigator && !("Capacitor" in window)) {
@@ -93,32 +134,6 @@ export default function ExpenseApp() {
     setToast("Deleted");
   }
 
-  function exportCSV() {
-    const url = URL.createObjectURL(new Blob([toCSV(txns)], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `gpay-expenses-${todayISO()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setMenu(false);
-  }
-
-  async function importCSV(file: File) {
-    try {
-      const rows = fromCSV(await file.text());
-      const key = (t: Txn) => `${t.date}|${t.direction}|${t.amount}|${t.party}`;
-      update((prev) => {
-        const seen = new Set(prev.map(key));
-        const fresh = rows.filter((r) => !seen.has(key(r)));
-        setToast(`Imported ${fresh.length} of ${rows.length}`);
-        return [...fresh, ...prev];
-      });
-    } catch (e) {
-      setToast(e instanceof Error ? e.message : "Could not read file");
-    }
-    setMenu(false);
-  }
-
   if (!ready) return <div className="p-6 text-sm text-zinc-500">Loading…</div>;
   const maxCat = cats[0]?.[1] ?? 1;
 
@@ -133,12 +148,17 @@ export default function ExpenseApp() {
         <div className="relative">
           <button aria-label="Menu" onClick={() => setMenu(!menu)} className="h-10 w-10 rounded-full text-xl active:bg-zinc-200 dark:active:bg-zinc-800">⋯</button>
           {menu && (
-            <div className="absolute right-0 top-11 w-48 overflow-hidden rounded-xl border border-zinc-200 bg-white text-sm shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
-              <button onClick={exportCSV} className="block w-full px-4 py-3 text-left active:bg-zinc-100 dark:active:bg-zinc-800">Export CSV</button>
-              <button onClick={() => fileRef.current?.click()} className="block w-full px-4 py-3 text-left active:bg-zinc-100 dark:active:bg-zinc-800">Import CSV</button>
+            <div className="absolute right-0 top-11 w-56 overflow-hidden rounded-xl border border-zinc-200 bg-white text-sm shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+              {sms === "on" ? (
+                <>
+                  <button onClick={() => { setMenu(false); void scan(); }} className="block w-full px-4 py-3 text-left active:bg-zinc-100 dark:active:bg-zinc-800">Check messages now</button>
+                  <button onClick={() => { setMenu(false); void scan({ rescanDays: 180 }); }} className="block w-full px-4 py-3 text-left active:bg-zinc-100 dark:active:bg-zinc-800">Re-read last 6 months</button>
+                </>
+              ) : (
+                <p className="px-4 py-3 text-zinc-500">{smsSupported() ? "Allow SMS access to auto-add payments." : "Auto-reading works in the Android app."}</p>
+              )}
             </div>
           )}
-          <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importCSV(f); e.target.value = ""; }} />
         </div>
       </header>
 
@@ -147,6 +167,15 @@ export default function ExpenseApp() {
           <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`rounded-lg py-2 text-sm font-semibold ${view === k ? "bg-white shadow-sm dark:bg-zinc-800" : "text-zinc-600 dark:text-zinc-400"}`}>{l}</button>
         ))}
       </div>
+
+      {sms === "prompt" || sms === "denied" ? (
+        <div className="mx-4 mt-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950/40">
+          <p className="font-semibold">Add payments automatically</p>
+          <p className="mt-1 text-zinc-600 dark:text-zinc-400">Let the app read your bank&apos;s UPI SMS (debit / credit alerts). Messages stay on this phone.</p>
+          {sms === "denied" && <p className="mt-2 text-xs text-zinc-500">Permission is off. Open Settings → Apps → GPay Tracker → Permissions → SMS → Allow. If it&apos;s greyed out, tap ⋮ (top right) → &quot;Allow restricted settings&quot; first.</p>}
+          <button onClick={enableSms} className="mt-3 rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white active:scale-95">Allow SMS access</button>
+        </div>
+      ) : null}
 
       {view === "dash" && <div className="pt-3"><Dashboard txns={txns} month={month} /></div>}
 

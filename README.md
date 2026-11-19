@@ -19,12 +19,11 @@ server. Everything runs client-side via `pdf-lib` and `pdfjs-dist`.
 A private, installable phone app (PWA) for tracking money in and out.
 Data is stored only in the browser's localStorage on your device.
 
-- Add entries manually, or paste a GPay / bank SMS to auto-fill amount,
-  direction and person.
+- Android app: reads your bank's UPI SMS on-device and adds payments automatically.
+  Or add entries manually / paste a message to auto-fill.
 - Monthly in / out / net totals, category breakdown, search and filters.
 - Dashboard tab: 6-month in vs out, daily spending, categories, top payees,
   weekday pattern, and KPIs (avg/day, vs last month, savings rate).
-- Export / import CSV for backup (menu, top right).
 - Install: open `/expenses` on your phone, then "Add to Home screen".
 
 ## Development

@@ -11,6 +11,9 @@ export interface Txn {
   note: string;
   /** Local date, YYYY-MM-DD. */
   date: string;
+  /** Set when auto-added from an SMS: the SMS id and its timestamp (ms). */
+  sms?: string;
+  ts?: number;
 }
 
 export const CATEGORIES = [
