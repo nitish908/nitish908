@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOpening, useTxns } from "@/lib/expenses/store";
+import { monthBalances } from "@/lib/expenses/balance";
 import { CATEGORIES, type Direction, type Txn } from "@/lib/expenses/types";
 import Dashboard from "./Dashboard";
 import { guessCategory, newId, parseMessage, todayISO, toISO } from "@/lib/expenses/parse";
@@ -33,7 +34,7 @@ const blank = (direction: Direction = "out"): Draft => ({ direction, amount: 0, 
 export default function ExpenseApp() {
   const { txns, ready, update } = useTxns();
   const { opening, setOpening } = useOpening();
-  const [editOpen, setEditOpen] = useState(false);
+  const [editMode, setEditMode] = useState<null | "new" | "balance">(null);
   const [openInput, setOpenInput] = useState("");
   const [month, setMonth] = useState(() => todayISO().slice(0, 7));
   const [filter, setFilter] = useState<"all" | Direction>("all");
@@ -118,17 +119,12 @@ export default function ExpenseApp() {
     return { in: i, out: o, net: i - o };
   }, [inMonth]);
 
-  const startMoney = opening[month];
-  const balance = (startMoney ?? 0) + totals.net;
-  const available = (startMoney ?? 0) + totals.in;
+  const bal = useMemo(() => monthBalances(txns, opening, month), [txns, opening, month]);
+  const addedSet = opening[month] !== undefined;
+  const startMoney = bal.carry + bal.added; // carried over + new money
+  const balance = bal.closing;
+  const available = startMoney + totals.in;
   const spentPct = available > 0 ? Math.min(100, (totals.out / available) * 100) : totals.out > 0 ? 100 : 0;
-  const prevYm = shiftMonth(month, -1);
-  const prevClosing = useMemo(() => {
-    if (opening[prevYm] === undefined) return null;
-    let n = opening[prevYm];
-    for (const t of txns) if (t.date.startsWith(prevYm)) n += t.direction === "in" ? t.amount : -t.amount;
-    return n;
-  }, [opening, prevYm, txns]);
   const perDay = useMemo(() => {
     const now = new Date();
     if (month !== todayISO().slice(0, 7) || balance <= 0) return null;
@@ -225,32 +221,47 @@ export default function ExpenseApp() {
 
       {view === "list" && <>
       <section className="px-4 pt-2">
-        {(startMoney === undefined || editOpen) && (
+        {(editMode !== null || !addedSet) && (
           <div className="mb-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/40">
-            <p className="text-sm font-semibold">{startMoney === undefined ? `Money you have for ${monthLabel(month)}` : "Edit your money for this month"}</p>
-            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">Your salary + any balance you start the month with. Payments are taken from this.</p>
-            <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); const v = parseFloat(openInput); if (isFinite(v) && v >= 0) { setOpening(month, v); setEditOpen(false); setToast("Saved"); } }}>
-              <input inputMode="decimal" value={openInput} onChange={(e) => setOpenInput(e.target.value.replace(/[^\d.]/g, ""))} placeholder="₹ e.g. 40000" className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-base outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" autoFocus={startMoney === undefined} />
+            <p className="text-sm font-semibold">{editMode === "balance" ? "Set current balance" : "New money this month"}</p>
+            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+              {editMode === "balance"
+                ? "Type the real balance you have right now. The app adjusts “New money” so everything matches."
+                : `Your salary or any money you add. ${bal.carry ? `${inr(bal.carry)} left from last month is carried over automatically.` : "Leftover from last month is carried over automatically."}`}
+            </p>
+            <form className="mt-3 flex gap-2" onSubmit={(e) => {
+              e.preventDefault();
+              const v = parseFloat(openInput);
+              if (!isFinite(v) || v < 0) return;
+              setOpening(month, editMode === "balance" ? Math.round(((opening[month] ?? 0) + (v - balance)) * 100) / 100 : v);
+              setEditMode(null);
+              setToast("Saved");
+            }}>
+              <input inputMode="decimal" value={openInput} onChange={(e) => setOpenInput(e.target.value.replace(/[^\d.]/g, ""))} placeholder={editMode === "balance" ? "₹ balance now" : "₹ e.g. 40000"} className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-base outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" autoFocus />
               <button type="submit" disabled={!(parseFloat(openInput) >= 0)} className="rounded-xl bg-blue-600 px-4 font-semibold text-white disabled:opacity-40">Save</button>
-              {startMoney !== undefined && <button type="button" onClick={() => setEditOpen(false)} className="rounded-xl px-3 text-zinc-500">Cancel</button>}
             </form>
-            {startMoney === undefined && prevClosing !== null && prevClosing > 0 && (
-              <button onClick={() => { setOpening(month, Math.round(prevClosing * 100) / 100); setToast("Carried over"); }} className="mt-2 text-sm font-medium text-blue-700 underline dark:text-blue-300">Carry over {inr(prevClosing)} left from {monthLabel(prevYm).split(" ")[0]}</button>
-            )}
+            <div className="mt-2 flex gap-4 text-sm">
+              {editMode === null && !addedSet && <button onClick={() => { setOpening(month, 0); }} className="font-medium text-blue-700 underline dark:text-blue-300">No new money this month</button>}
+              {editMode !== null && <button onClick={() => setEditMode(null)} className="text-zinc-500">Cancel</button>}
+            </div>
           </div>
         )}
 
         <div className="rounded-3xl bg-blue-600 p-5 text-white">
-          <p className="text-xs font-medium text-blue-100">Current balance</p>
-          <p className="mt-1 text-4xl font-bold tabular-nums">{balance < 0 ? "−" : ""}{inr(Math.abs(balance))}</p>
+          <div className="flex items-start justify-between">
+            <p className="text-xs font-medium text-blue-100">Current balance</p>
+            <button onClick={() => { setOpenInput(String(balance)); setEditMode("balance"); }} aria-label="Edit current balance" className="-mr-2 -mt-2 rounded-full px-3 py-1.5 text-xs font-semibold text-white active:bg-white/20">✎ Edit</button>
+          </div>
+          <p className="text-4xl font-bold tabular-nums">{balance < 0 ? "−" : ""}{inr(Math.abs(balance))}</p>
           <div className="mt-3 h-1.5 rounded-full bg-blue-400/50"><div className="h-full rounded-full bg-white" style={{ width: `${spentPct}%` }} /></div>
           <p className="mt-1.5 text-xs text-blue-100">Spent {spentPct.toFixed(0)}% of {inr(available)}{perDay ? ` · about ${inr(Math.round(perDay.each))}/day for ${perDay.left} more day${perDay.left > 1 ? "s" : ""}` : ""}</p>
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-            <button onClick={() => { setOpenInput(startMoney ? String(startMoney) : ""); setEditOpen(true); }} className="rounded-xl bg-white/15 py-2 active:bg-white/25" aria-label="Edit money you have this month">
-              <span className="block text-[11px] text-blue-100">I have ✎</span><span className="block text-sm font-semibold tabular-nums">{startMoney === undefined ? "Set" : inr(startMoney)}</span>
+          <div className="mt-4 grid grid-cols-4 gap-1.5 text-center">
+            <div className="rounded-xl bg-white/15 px-1 py-2"><span className="block text-[11px] text-blue-100">Carried</span><span className="block text-[13px] font-semibold tabular-nums">{bal.carry < 0 ? "−" : ""}{inr(Math.abs(bal.carry))}</span></div>
+            <button onClick={() => { setOpenInput(addedSet ? String(bal.added) : ""); setEditMode("new"); }} className="rounded-xl bg-white/15 px-1 py-2 active:bg-white/25" aria-label="Edit new money this month">
+              <span className="block text-[11px] text-blue-100">New ✎</span><span className="block text-[13px] font-semibold tabular-nums">{bal.added < 0 ? "−" : ""}{inr(Math.abs(bal.added))}</span>
             </button>
-            <div className="rounded-xl bg-white/15 py-2"><span className="block text-[11px] text-blue-100">In</span><span className="block text-sm font-semibold tabular-nums">+{inr(totals.in)}</span></div>
-            <div className="rounded-xl bg-white/15 py-2"><span className="block text-[11px] text-blue-100">Out</span><span className="block text-sm font-semibold tabular-nums">−{inr(totals.out)}</span></div>
+            <div className="rounded-xl bg-white/15 px-1 py-2"><span className="block text-[11px] text-blue-100">In</span><span className="block text-[13px] font-semibold tabular-nums">+{inr(totals.in)}</span></div>
+            <div className="rounded-xl bg-white/15 px-1 py-2"><span className="block text-[11px] text-blue-100">Out</span><span className="block text-[13px] font-semibold tabular-nums">−{inr(totals.out)}</span></div>
           </div>
         </div>
 
