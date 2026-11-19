@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useOpening, useTxns } from "@/lib/expenses/store";
 import { monthBalances } from "@/lib/expenses/balance";
 import { CATEGORIES, type Direction, type Txn } from "@/lib/expenses/types";
 import Dashboard from "./Dashboard";
-import { guessCategory, newId, parseMessage, todayISO, toISO } from "@/lib/expenses/parse";
-import { askSmsPermission, openAppSettings, smsPermission, smsSupported, syncFromSms, takeSharedText } from "@/lib/expenses/sms";
+import { newId, todayISO, toISO } from "@/lib/expenses/parse";
 
 const inr = (n: number) =>
   "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: n % 1 ? 2 : 0 });
@@ -40,63 +39,8 @@ export default function ExpenseApp() {
   const [filter, setFilter] = useState<"all" | Direction>("all");
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [menu, setMenu] = useState(false);
   const [view, setView] = useState<"list" | "dash">("list");
   const [toast, setToast] = useState("");
-  const [sms, setSms] = useState<"na" | "prompt" | "denied" | "on">("na");
-  const txnsRef = useRef<Txn[]>([]);
-  const busy = useRef(false);
-  useEffect(() => { txnsRef.current = txns; }, [txns]);
-
-  const scan = useCallback(async (opts?: { rescanDays?: number; quiet?: boolean }) => {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      const added = await syncFromSms(txnsRef.current, opts?.rescanDays);
-      if (added.length) {
-        update((prev) => [...added, ...prev]);
-        setToast(`Added ${added.length} from messages`);
-      } else if (!opts?.quiet) setToast("No new payment messages");
-    } catch {
-      setToast("Couldn't read messages");
-    } finally {
-      busy.current = false;
-    }
-  }, [update]);
-
-  // Text shared in from another app (long-press an SMS -> Share -> GPay Tracker).
-  const openShared = useCallback((text: string) => {
-    const p = parseMessage(text);
-    if (!p) { setToast("Couldn't find a payment in that message"); setDraft({ ...blank() }); return; }
-    setDraft({ ...blank(), direction: p.direction, amount: p.amount, party: p.party, category: guessCategory(p.party, p.direction, text), note: "" });
-  }, []);
-
-  // Native app only: check SMS permission, scan on open and whenever the app comes back to the front
-  // (that also picks up the permission right after you grant it in Settings).
-  useEffect(() => {
-    if (!ready || !smsSupported()) return;
-    let off = false;
-    const refresh = async () => {
-      const p = await smsPermission().catch(() => "denied" as const);
-      if (off) return;
-      if (p === "granted") { setSms("on"); await scan({ quiet: true }); }
-      else setSms(p === "denied" ? "denied" : "prompt");
-      const shared = await takeSharedText().catch(() => "");
-      if (!off && shared) openShared(shared);
-    };
-    void refresh();
-    const onVis = () => { if (document.visibilityState === "visible") void refresh(); };
-    document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("gpaysharedtext", onVis);
-    return () => { off = true; document.removeEventListener("visibilitychange", onVis); window.removeEventListener("gpaysharedtext", onVis); };
-  }, [ready, scan, openShared]);
-
-  async function enableSms() {
-    const ok = await askSmsPermission().catch(() => false);
-    setSms(ok ? "on" : "denied");
-    if (ok) await scan();
-  }
-
   useEffect(() => {
     if ("serviceWorker" in navigator && !("Capacitor" in window)) {
       navigator.serviceWorker.register("/expenses-sw.js", { scope: "/expenses" }).catch(() => {});
@@ -169,26 +113,11 @@ export default function ExpenseApp() {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col pb-28">
-      <header className="sticky top-0 z-10 flex items-center justify-between bg-white/90 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur dark:bg-zinc-950/90">
+      <header className="sticky top-0 z-10 flex items-center justify-center bg-white/90 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur dark:bg-zinc-950/90">
         <div className="flex items-center gap-1">
           <button aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))} className="h-10 w-10 rounded-full text-xl active:bg-zinc-200 dark:active:bg-zinc-800">‹</button>
           <h1 className="min-w-36 text-center text-base font-semibold">{monthLabel(month)}</h1>
           <button aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))} className="h-10 w-10 rounded-full text-xl active:bg-zinc-200 dark:active:bg-zinc-800">›</button>
-        </div>
-        <div className="relative">
-          <button aria-label="Menu" onClick={() => setMenu(!menu)} className="h-10 w-10 rounded-full text-xl active:bg-zinc-200 dark:active:bg-zinc-800">⋯</button>
-          {menu && (
-            <div className="absolute right-0 top-11 w-56 overflow-hidden rounded-xl border border-zinc-200 bg-white text-sm shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
-              {sms === "on" ? (
-                <>
-                  <button onClick={() => { setMenu(false); void scan(); }} className="block w-full px-4 py-3 text-left active:bg-zinc-100 dark:active:bg-zinc-800">Check messages now</button>
-                  <button onClick={() => { setMenu(false); void scan({ rescanDays: 180 }); }} className="block w-full px-4 py-3 text-left active:bg-zinc-100 dark:active:bg-zinc-800">Re-read last 6 months</button>
-                </>
-              ) : (
-                <p className="px-4 py-3 text-zinc-500">{smsSupported() ? "Allow SMS access to auto-add payments." : "Auto-reading works in the Android app."}</p>
-              )}
-            </div>
-          )}
         </div>
       </header>
 
@@ -197,26 +126,6 @@ export default function ExpenseApp() {
           <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`rounded-lg py-2 text-sm font-semibold ${view === k ? "bg-white shadow-sm dark:bg-zinc-800" : "text-zinc-600 dark:text-zinc-400"}`}>{l}</button>
         ))}
       </div>
-
-      {sms === "prompt" || sms === "denied" ? (
-        <div className="mx-4 mt-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950/40">
-          <p className="font-semibold">Add payments automatically</p>
-          <p className="mt-1 text-zinc-600 dark:text-zinc-400">Let the app read your bank&apos;s UPI SMS (debit / credit alerts). Messages stay on this phone.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {sms === "prompt" && <button onClick={enableSms} className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white active:scale-95">Allow SMS access</button>}
-            <button onClick={() => void openAppSettings()} className={`rounded-xl px-4 py-2 font-semibold active:scale-95 ${sms === "denied" ? "bg-blue-600 text-white" : "border border-blue-300 text-blue-700 dark:border-blue-800 dark:text-blue-300"}`}>Open app settings</button>
-          </div>
-          {sms === "denied" && (
-            <ol className="mt-3 list-decimal space-y-1 pl-5 text-xs text-zinc-600 dark:text-zinc-400">
-              <li>In app settings, tap <b>Permissions → SMS</b> and try <b>Allow</b>. If it says &quot;Restricted setting&quot;, tap OK.</li>
-              <li>Go back, tap the <b>⋮</b> (top right) → <b>Allow restricted settings</b> and confirm.</li>
-              <li>Now <b>Permissions → SMS → Allow</b>, then come back here.</li>
-            </ol>
-          )}
-          <p className="mt-3 text-xs text-zinc-500">No luck? You can still add a payment in two taps: open the bank SMS, long-press it, <b>Share</b> → <b>GPay Tracker</b>.</p>
-        </div>
-      ) : null}
-
       {view === "dash" && <div className="pt-3"><Dashboard txns={txns} month={month} opening={startMoney} /></div>}
 
       {view === "list" && <>
@@ -329,19 +238,7 @@ export default function ExpenseApp() {
 function Sheet({ draft, onSave, onDelete, onClose }: { draft: Draft; onSave: (d: Draft) => void; onDelete: (id: string) => void; onClose: () => void }) {
   const [d, setD] = useState(draft);
   const [amt, setAmt] = useState(draft.amount ? String(draft.amount) : "");
-  const [paste, setPaste] = useState("");
-  const [hint, setHint] = useState("");
   const valid = parseFloat(amt) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(d.date);
-
-  function applyPaste(text: string) {
-    setPaste(text);
-    if (!text.trim()) return setHint("");
-    const p = parseMessage(text);
-    if (!p) return setHint("Couldn't find an amount and paid/received in that text.");
-    setAmt(String(p.amount));
-    setD((x) => ({ ...x, direction: p.direction, party: p.party || x.party }));
-    setHint(`Filled: ${p.direction === "in" ? "received" : "paid"} ${inr(p.amount)}${p.party ? ` · ${p.party}` : ""}`);
-  }
 
   const field = "w-full rounded-xl border border-zinc-200 bg-transparent px-4 py-3 text-base outline-none focus:border-blue-600 dark:border-zinc-800";
 
@@ -362,13 +259,6 @@ function Sheet({ draft, onSave, onDelete, onClose }: { draft: Draft; onSave: (d:
             <button type="button" key={k} onClick={() => setD({ ...d, direction: k })} className={`rounded-lg py-2 text-sm font-semibold ${d.direction === k ? (k === "out" ? "bg-rose-600 text-white" : "bg-emerald-600 text-white") : "text-zinc-600 dark:text-zinc-400"}`}>{k === "out" ? "Paid (out)" : "Received (in)"}</button>
           ))}
         </div>
-
-        {!d.id && (
-          <div>
-            <textarea value={paste} onChange={(e) => applyPaste(e.target.value)} rows={2} placeholder="Paste a GPay / bank SMS to auto-fill (optional)" className={field + " resize-none text-sm"} />
-            {hint && <p className="mt-1 text-xs text-zinc-500">{hint}</p>}
-          </div>
-        )}
 
         <label className="block text-sm font-medium">Amount (₹)
           <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" className={field + " mt-1 text-2xl font-semibold"} autoFocus={!d.id} />
