@@ -57,7 +57,7 @@ function Legend({ items }: { items: { label: string; cls: string }[] }) {
   );
 }
 
-export default function Dashboard({ txns, month, opening }: { txns: Txn[]; month: string; opening?: number }) {
+export default function Dashboard({ txns, month, opening, icon }: { txns: Txn[]; month: string; opening?: number; icon?: (c: string) => string }) {
   const [selMonth, setSelMonth] = useState<number | null>(null);
   const [selDay, setSelDay] = useState<number | null>(null);
 
@@ -206,7 +206,7 @@ export default function Dashboard({ txns, month, opening }: { txns: Txn[]; month
           <ul className="space-y-2.5">
             {d.cats.map(([c, v]) => (
               <li key={c}>
-                <div className="flex justify-between text-sm"><span>{c}</span><span className="tabular-nums">{inr(v)} <span className="text-xs text-zinc-500">· {((v / outTotal) * 100).toFixed(0)}%</span></span></div>
+                <div className="flex justify-between text-sm"><span>{icon ? `${icon(c)} ` : ""}{c}</span><span className="tabular-nums">{inr(v)} <span className="text-xs text-zinc-500">· {((v / outTotal) * 100).toFixed(0)}%</span></span></div>
                 <div className="mt-1 h-2 rounded-full bg-zinc-100 dark:bg-zinc-900"><div className="out h-full rounded-full" style={{ width: `${(v / catMax) * 100}%` }} /></div>
               </li>
             ))}

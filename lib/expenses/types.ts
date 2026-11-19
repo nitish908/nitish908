@@ -26,3 +26,22 @@ export const CATEGORIES = [
   "Salary",
   "Other",
 ] as const;
+
+export const CATEGORY_ICONS: Record<string, string> = {
+  Food: "🍔",
+  Groceries: "🛒",
+  Transport: "🚌",
+  Shopping: "🛍️",
+  Bills: "🧾",
+  Rent: "🏠",
+  Entertainment: "🎬",
+  Health: "💊",
+  "Friends & Family": "👨‍👩‍👧",
+  Salary: "💰",
+  Other: "🏷️",
+};
+
+export interface CustomCategory {
+  name: string;
+  icon: string;
+}

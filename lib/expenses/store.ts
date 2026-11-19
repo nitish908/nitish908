@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Txn } from "./types";
+import type { CustomCategory, Txn } from "./types";
 
 const KEY = "gpay-tracker:v1";
 
@@ -64,4 +64,30 @@ export function useOpening() {
   }, []);
 
   return { opening, setOpening };
+}
+
+const CAT_KEY = "gpay-tracker:cats:v1";
+
+/** Categories you add yourself (name + emoji), saved on this device. */
+export function useCategories() {
+  const [custom, setCustom] = useState<CustomCategory[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CAT_KEY) ?? "[]");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate from localStorage after mount
+      if (Array.isArray(raw)) setCustom(raw);
+    } catch { /* ignore */ }
+  }, []);
+
+  const addCategory = useCallback((c: CustomCategory) => {
+    setCustom((prev) => {
+      if (prev.some((x) => x.name.toLowerCase() === c.name.toLowerCase())) return prev;
+      const next = [...prev, c];
+      try { localStorage.setItem(CAT_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
+
+  return { custom, addCategory };
 }
