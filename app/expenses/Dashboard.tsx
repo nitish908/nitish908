@@ -57,7 +57,7 @@ function Legend({ items }: { items: { label: string; cls: string }[] }) {
   );
 }
 
-export default function Dashboard({ txns, month }: { txns: Txn[]; month: string }) {
+export default function Dashboard({ txns, month, opening }: { txns: Txn[]; month: string; opening?: number }) {
   const [selMonth, setSelMonth] = useState<number | null>(null);
   const [selDay, setSelDay] = useState<number | null>(null);
 
@@ -102,10 +102,10 @@ export default function Dashboard({ txns, month }: { txns: Txn[]; month: string 
       payees: [...payMap.entries()].sort((a, b) => b[1].sum - a[1].sum).slice(0, 5),
       avg: cur.out / elapsed,
       count: mt.length,
-      save: cur.in > 0 ? ((cur.in - cur.out) / cur.in) * 100 : null,
+      save: (opening ?? 0) + cur.in > 0 ? (((opening ?? 0) + cur.in - cur.out) / ((opening ?? 0) + cur.in)) * 100 : null,
       delta: prev.out > 0 ? ((cur.out - prev.out) / prev.out) * 100 : null,
     };
-  }, [txns, month]);
+  }, [txns, month, opening]);
 
   if (!txns.length) return <p className="px-4 py-10 text-center text-sm text-zinc-500">Add some transactions to see your dashboard.</p>;
 
@@ -137,7 +137,7 @@ export default function Dashboard({ txns, month }: { txns: Txn[]; month: string 
       <div className="grid grid-cols-2 gap-3">
         <Kpi label="Avg spend / day" value={inr(d.avg)} />
         <Kpi label="Spent vs last month" value={d.delta === null ? "—" : `${d.delta > 0 ? "▲" : "▼"} ${Math.abs(d.delta).toFixed(0)}%`} hint={d.delta === null ? "No data last month" : d.delta > 0 ? "More than " + mShort(d.prev.ym) : "Less than " + mShort(d.prev.ym)} />
-        <Kpi label="Savings rate" value={d.save === null ? "—" : `${d.save.toFixed(0)}%`} hint={d.save === null ? "No money in" : "of money in kept"} />
+        <Kpi label="Money left" value={d.save === null ? "—" : `${d.save.toFixed(0)}%`} hint={d.save === null ? "Set your money for the month" : "of your money still unspent"} />
         <Kpi label="Biggest payment" value={d.biggest ? inr(d.biggest.amount) : "—"} hint={d.biggest?.party || undefined} />
       </div>
 

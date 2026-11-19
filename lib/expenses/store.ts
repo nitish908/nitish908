@@ -40,3 +40,28 @@ export function useTxns() {
 
   return { txns, ready, update };
 }
+
+const OPEN_KEY = "gpay-tracker:opening:v1";
+
+/** "Money I have" per month (salary + whatever you start the month with), keyed by YYYY-MM. */
+export function useOpening() {
+  const [opening, setOpeningMap] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(OPEN_KEY) ?? "{}");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate from localStorage after mount
+      if (raw && typeof raw === "object") setOpeningMap(raw);
+    } catch { /* ignore */ }
+  }, []);
+
+  const setOpening = useCallback((ym: string, amount: number) => {
+    setOpeningMap((prev) => {
+      const next = { ...prev, [ym]: amount };
+      try { localStorage.setItem(OPEN_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
+
+  return { opening, setOpening };
+}
