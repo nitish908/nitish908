@@ -9,6 +9,8 @@ const Native = registerPlugin<{
   read(o: { since: number; limit: number }): Promise<{ messages: RawSms[] }>;
   checkPermissions(): Promise<Perm>;
   requestPermissions(): Promise<Perm>;
+  openSettings(): Promise<void>;
+  getSharedText(): Promise<{ text: string }>;
 }>("SmsReader");
 
 const META = "gpay-tracker:sms:v1";
@@ -80,4 +82,9 @@ export async function syncFromSms(existing: Txn[], rescanDays?: number): Promise
   }
   saveMeta({ last, seen: [...seen] });
   return added;
+}
+
+export const openAppSettings = () => Native.openSettings();
+export async function takeSharedText(): Promise<string> {
+  return (await Native.getSharedText()).text;
 }

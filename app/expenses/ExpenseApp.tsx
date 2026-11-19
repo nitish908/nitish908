@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTxns } from "@/lib/expenses/store";
 import { CATEGORIES, type Direction, type Txn } from "@/lib/expenses/types";
 import Dashboard from "./Dashboard";
-import { newId, parseMessage, todayISO, toISO } from "@/lib/expenses/parse";
-import { askSmsPermission, smsPermission, smsSupported, syncFromSms } from "@/lib/expenses/sms";
+import { guessCategory, newId, parseMessage, todayISO, toISO } from "@/lib/expenses/parse";
+import { askSmsPermission, openAppSettings, smsPermission, smsSupported, syncFromSms, takeSharedText } from "@/lib/expenses/sms";
 
 const inr = (n: number) =>
   "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: n % 1 ? 2 : 0 });
@@ -60,20 +60,32 @@ export default function ExpenseApp() {
     }
   }, [update]);
 
-  // Native app only: check SMS permission, scan on open and whenever the app comes back to the front.
+  // Text shared in from another app (long-press an SMS -> Share -> GPay Tracker).
+  const openShared = useCallback((text: string) => {
+    const p = parseMessage(text);
+    if (!p) { setToast("Couldn't find a payment in that message"); setDraft({ ...blank() }); return; }
+    setDraft({ ...blank(), direction: p.direction, amount: p.amount, party: p.party, category: guessCategory(p.party, p.direction, text), note: "" });
+  }, []);
+
+  // Native app only: check SMS permission, scan on open and whenever the app comes back to the front
+  // (that also picks up the permission right after you grant it in Settings).
   useEffect(() => {
     if (!ready || !smsSupported()) return;
     let off = false;
-    (async () => {
+    const refresh = async () => {
       const p = await smsPermission().catch(() => "denied" as const);
       if (off) return;
       if (p === "granted") { setSms("on"); await scan({ quiet: true }); }
       else setSms(p === "denied" ? "denied" : "prompt");
-    })();
-    const onVis = () => { if (document.visibilityState === "visible") setSms((s) => { if (s === "on") void scan({ quiet: true }); return s; }); };
+      const shared = await takeSharedText().catch(() => "");
+      if (!off && shared) openShared(shared);
+    };
+    void refresh();
+    const onVis = () => { if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("visibilitychange", onVis);
-    return () => { off = true; document.removeEventListener("visibilitychange", onVis); };
-  }, [ready, scan]);
+    window.addEventListener("gpaysharedtext", onVis);
+    return () => { off = true; document.removeEventListener("visibilitychange", onVis); window.removeEventListener("gpaysharedtext", onVis); };
+  }, [ready, scan, openShared]);
 
   async function enableSms() {
     const ok = await askSmsPermission().catch(() => false);
@@ -172,8 +184,18 @@ export default function ExpenseApp() {
         <div className="mx-4 mt-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950/40">
           <p className="font-semibold">Add payments automatically</p>
           <p className="mt-1 text-zinc-600 dark:text-zinc-400">Let the app read your bank&apos;s UPI SMS (debit / credit alerts). Messages stay on this phone.</p>
-          {sms === "denied" && <p className="mt-2 text-xs text-zinc-500">Permission is off. Open Settings → Apps → GPay Tracker → Permissions → SMS → Allow. If it&apos;s greyed out, tap ⋮ (top right) → &quot;Allow restricted settings&quot; first.</p>}
-          <button onClick={enableSms} className="mt-3 rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white active:scale-95">Allow SMS access</button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {sms === "prompt" && <button onClick={enableSms} className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white active:scale-95">Allow SMS access</button>}
+            <button onClick={() => void openAppSettings()} className={`rounded-xl px-4 py-2 font-semibold active:scale-95 ${sms === "denied" ? "bg-blue-600 text-white" : "border border-blue-300 text-blue-700 dark:border-blue-800 dark:text-blue-300"}`}>Open app settings</button>
+          </div>
+          {sms === "denied" && (
+            <ol className="mt-3 list-decimal space-y-1 pl-5 text-xs text-zinc-600 dark:text-zinc-400">
+              <li>In app settings, tap <b>Permissions → SMS</b> and try <b>Allow</b>. If it says &quot;Restricted setting&quot;, tap OK.</li>
+              <li>Go back, tap the <b>⋮</b> (top right) → <b>Allow restricted settings</b> and confirm.</li>
+              <li>Now <b>Permissions → SMS → Allow</b>, then come back here.</li>
+            </ol>
+          )}
+          <p className="mt-3 text-xs text-zinc-500">No luck? You can still add a payment in two taps: open the bank SMS, long-press it, <b>Share</b> → <b>GPay Tracker</b>.</p>
         </div>
       ) : null}
 

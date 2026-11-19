@@ -1,8 +1,10 @@
 package com.nitish.gpaytracker;
 
 import android.Manifest;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.provider.Settings;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -22,6 +24,26 @@ import com.getcapacitor.annotation.PermissionCallback;
     permissions = { @Permission(alias = "sms", strings = { Manifest.permission.READ_SMS }) }
 )
 public class SmsReaderPlugin extends Plugin {
+
+    /** Text shared into the app from another app (e.g. an SMS) and not yet picked up by the UI. */
+    public static volatile String pendingShared = null;
+
+    @PluginMethod
+    public void getSharedText(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("text", pendingShared == null ? "" : pendingShared);
+        pendingShared = null;
+        call.resolve(r);
+    }
+
+    /** Opens this app's page in Android Settings (where SMS permission / "Allow restricted settings" live). */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
 
     @PluginMethod
     public void read(PluginCall call) {
