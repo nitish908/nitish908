@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: shop-api, namespace: shop}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: shop-api}}
+  template:
+    metadata: {labels: {app: shop-api, tier: backend}}
+    spec:
+      serviceAccountName: shop-api
+      containers:
+        - name: shop-api
+          image: registry.example.com/shop/api:1.8.2
+          ports: [{containerPort: 8000}]
+          env:
+            - {name: DATABASE_URL, value: "postgresql://shop:hunter2hunter2@postgres.shop.svc.cluster.local:5432/shop"}
+            - {name: REDIS_HOST, value: redis.shop.svc.cluster.local}
+            - {name: PAYMENTS_API, value: https://api.payments-provider.example}
+          resources: {requests: {cpu: 200m, memory: 256Mi}}

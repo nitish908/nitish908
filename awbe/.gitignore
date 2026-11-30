@@ -1,0 +1,10 @@
+.venv/
+node_modules/
+dist/
+bin/
+exports/
+__pycache__/
+*.pyc
+.pytest_cache/
+scripts/sample_data/*.ndjson
+.env

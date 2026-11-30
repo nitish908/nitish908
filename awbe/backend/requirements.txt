@@ -1,0 +1,9 @@
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+SQLAlchemy==2.1.9
+psycopg[binary]==3.3.9
+pydantic-settings==2.16.3
+PyJWT==2.15.1
+httpx==0.29.0
+PyYAML==6.0.4
+email-validator==2.4.0

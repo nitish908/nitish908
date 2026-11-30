@@ -1,0 +1,54 @@
+# Local development stack. NOT RUN in the authoring sandbox (it has no Docker daemon) - see docs/ENVIRONMENT.md.
+# Usage (from the repo's awbe/ directory):
+#   cp deployment/docker/.env.example deployment/docker/.env   # then edit the secrets
+#   docker compose -f deployment/docker/docker-compose.yml --env-file deployment/docker/.env up --build
+#   docker compose ... --profile tetragon up      # also run a Tetragon agent (Linux host, privileged; see docs)
+name: awbe
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: awbe
+      POSTGRES_DB: awbe
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets: [pg_password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U awbe"], interval: 5s, retries: 20 }
+  ollama:
+    image: ollama/ollama:latest
+    volumes: [ollama:/root/.ollama]
+    # After first start:  docker compose exec ollama ollama pull llama3.1:8b
+  backend:
+    build: { context: ../.., dockerfile: deployment/docker/Dockerfile.backend }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      AWBE_ENV: ${AWBE_ENV:-development}
+      AWBE_DATABASE_URL: postgresql+psycopg://awbe:${POSTGRES_PASSWORD}@postgres:5432/awbe
+      AWBE_JWT_SECRET: ${AWBE_JWT_SECRET}
+      AWBE_BOOTSTRAP_ADMIN_PASSWORD: ${AWBE_BOOTSTRAP_ADMIN_PASSWORD}
+      AWBE_OLLAMA_URL: http://ollama:11434
+      AWBE_CORS_ORIGINS: http://localhost:8080
+    volumes: [exports:/data/exports]
+    ports: ["127.0.0.1:8000:8000"]
+  frontend:
+    build: { context: ../.., dockerfile: deployment/docker/Dockerfile.frontend }
+    depends_on: [backend]
+    ports: ["127.0.0.1:8080:8080"]
+  collector:   # ships Tetragon JSON export events to the API (needs an ingest key created in the UI: Platform configuration)
+    build: { context: ../.., dockerfile: deployment/docker/Dockerfile.backend }
+    command: ["python", "-m", "app.collectors.run", "--api", "http://backend:8000", "--key", "${AWBE_INGEST_KEY:?create an ingest key first}", "--file", "/var/log/tetragon/tetragon.log", "--follow"]
+    volumes: [tetragon-log:/var/log/tetragon:ro]
+    profiles: [collector]
+  tetragon:    # real Tetragon agent; requires a Linux kernel with kprobes/BTF and privileges. Mount the collection policy.
+    image: quay.io/cilium/tetragon:v1.8.0
+    pid: host
+    privileged: true
+    command: ["/usr/bin/tetragon", "--export-filename", "/var/log/tetragon/tetragon.log", "--tracing-policy", "/policies/awbe-collection.yaml"]
+    volumes:
+      - tetragon-log:/var/log/tetragon
+      - ../../integrations/tetragon/awbe-collection-policy.yaml:/policies/awbe-collection.yaml:ro
+      - /sys/kernel/btf/vmlinux:/var/lib/tetragon/btf:ro
+    profiles: [tetragon]
+secrets:
+  pg_password: { environment: POSTGRES_PASSWORD }
+volumes: { pgdata: {}, ollama: {}, exports: {}, tetragon-log: {} }

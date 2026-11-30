@@ -1,0 +1,16 @@
+# NOT BUILT IN THE DEV SANDBOX (no Docker daemon there). Build locally: docker compose -f deployment/docker/docker-compose.yml build
+FROM openpolicyagent/opa:1.23.0-static AS opa
+
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN useradd --system --uid 10001 --create-home awbe
+WORKDIR /app
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=opa /opa /usr/local/bin/opa
+COPY backend/app ./app
+RUN mkdir -p /data/exports && chown -R awbe /data
+USER 10001
+ENV AWBE_OPA_BIN=/usr/local/bin/opa AWBE_EXPORT_DIR=/data/exports
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]

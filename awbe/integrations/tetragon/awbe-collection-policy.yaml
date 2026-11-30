@@ -1,0 +1,27 @@
+# Tracing policies that make Tetragon emit the file and network events AWBE's parser consumes.
+# (Process exec events are emitted by Tetragon by default.)
+# UNVERIFIED against a live agent: the sandbox kernel has no kprobe support (CONFIG_KPROBES unset). Review in staging first.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata: { name: awbe-network-monitoring }
+spec:
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args: [{ index: 0, type: sock }]
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata: { name: awbe-file-monitoring }
+spec:
+  kprobes:
+    - call: security_file_permission
+      syscall: false
+      args:
+        - { index: 0, type: file }
+        - { index: 1, type: int }
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values: ["/etc/", "/app/", "/var/run/secrets/", "/run/secrets/", "/root/", "/home/", "/var/log/", "/tmp/", "/proc/", "/usr/local/", "/var/lib/"]
