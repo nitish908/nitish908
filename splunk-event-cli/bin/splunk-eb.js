@@ -6,8 +6,8 @@ const splunk = require('../lib/splunk');
 const { run, makeEvent } = require('../lib/runner');
 const { CATALOG } = require('../lib/generators');
 
-const VERSION = '2.1.0';
-const BOOL_FLAGS = new Set(['help', 'h', 'json', 'dry-run', 'quiet', 'q', 'hec', 'verify-ssl', 'no-verify-ssl', 'version', 'v', 'stdin', 'all']);
+const VERSION = '2.1.1';
+const BOOL_FLAGS = new Set(['help', 'h', 'json', 'dry-run', 'quiet', 'q', 'hec', 'verify-ssl', 'no-verify-ssl', 'version', 'v', 'stdin', 'all', 'reveal']);
 
 const HELP = `splunk-eb ${VERSION} - generate realistic test logs and send them to Splunk HEC (CLI edition of "Event Builder For Splunk")
 
