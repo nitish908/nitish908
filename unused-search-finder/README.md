@@ -4,7 +4,7 @@ Finds **scheduled searches that nobody uses but that keep eating search-head cap
 knowledge-object dependencies around them, and disables them safely (dry-run first, fully reversible).
 
 ## Install
-Apps > Manage Apps > *Install app from file* > upload `unused_search_finder-1.0.0.spl`, restart not required.
+Apps > Manage Apps > *Install app from file* > upload `unused_search_finder-1.0.1.spl`, restart not required.
 Needs Splunk 8.x/9.x with Python 3 (Python 3.7+). Run it on a **search head**.
 The user needs `list_storage_passwords`-free read access to `_internal` and `_audit`, and to see the objects they want analysed
 (admin sees everything). Disabling needs capability `disable_unused_searches` (granted to `admin`) or `admin_all_objects`.
