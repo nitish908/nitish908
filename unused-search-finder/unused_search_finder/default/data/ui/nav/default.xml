@@ -1,0 +1,6 @@
+<nav search_view="unused_searches" color="#B22222">
+  <view name="unused_searches" default="true"/>
+  <view name="resource_usage"/>
+  <view name="ko_mapper"/>
+  <view name="disable_unused"/>
+</nav>

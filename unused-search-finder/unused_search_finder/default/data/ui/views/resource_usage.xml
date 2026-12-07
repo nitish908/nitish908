@@ -1,0 +1,52 @@
+<form version="1.1" theme="dark">
+  <label>Resource Usage</label>
+  <description>What the scheduler spends its time on. Source: index=_internal sourcetype=scheduler.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="days" searchWhenChanged="true">
+      <label>Look-back window</label>
+      <choice value="1">1 day</choice>
+      <choice value="7">7 days</choice>
+      <choice value="30">30 days</choice>
+      <default>7</default>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <title>Top 20 searches by total runtime</title>
+      <chart>
+        <search><query>`uks_resource($days$)` | sort - total_run_time | head 20 | table savedsearch_name total_run_time</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="charting.chart">bar</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="drilldown">none</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Scheduler load over time (runs and skips)</title>
+      <chart>
+        <search><query>index=_internal sourcetype=scheduler earliest=-$days$d@d latest=now savedsearch_name=* | eval s=if(status=="skipped","skipped","ran") | timechart span=1h count by s</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="drilldown">none</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>All scheduled searches</title>
+      <table>
+        <search><query>`uks_resource($days$)` | sort - total_run_time</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="count">25</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Skipped searches (concurrency limits hit - disabling unused searches helps most here)</title>
+      <table>
+        <search><query>index=_internal sourcetype=scheduler earliest=-$days$d@d latest=now status=skipped savedsearch_name=* | stats count as skipped values(reason) as reason by app savedsearch_name | sort - skipped</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+</form>

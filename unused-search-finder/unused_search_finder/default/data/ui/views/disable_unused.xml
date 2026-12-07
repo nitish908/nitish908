@@ -1,0 +1,113 @@
+<form version="1.1" theme="dark">
+  <label>Disable Unused Searches</label>
+  <description>Step 1: review the dry-run. Step 2: type DISABLE to disable every search listed. Every change is logged and can be reverted under "Restore". Needs the disable_unused_searches capability (admins have it).</description>
+  <init>
+    <unset token="do_disable"/>
+    <unset token="do_restore"/>
+  </init>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="days" searchWhenChanged="true">
+      <label>Look-back window</label>
+      <choice value="14">14 days</choice>
+      <choice value="30">30 days</choice>
+      <choice value="60">60 days</choice>
+      <choice value="90">90 days</choice>
+      <default>30</default>
+      <change>
+        <unset token="do_disable"/>
+      </change>
+    </input>
+    <input type="text" token="exclude" searchWhenChanged="true">
+      <label>Extra apps to skip (comma separated)</label>
+      <default>none_</default>
+      <change>
+        <unset token="do_disable"/>
+      </change>
+    </input>
+    <input type="text" token="typed" searchWhenChanged="true">
+      <label>Type DISABLE to execute</label>
+      <change>
+        <condition value="DISABLE">
+          <set token="do_disable">true</set>
+        </condition>
+        <condition>
+          <unset token="do_disable"/>
+        </condition>
+      </change>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <title>Step 1 - Dry run (nothing is changed)</title>
+      <table>
+        <search>
+          <query>| `uks_candidates($days$)` | search verdict="unused" | sort - total_run_time | kodisable action=disable exclude_apps="splunk_instrumentation,splunk_monitoring_console,splunk_archiver,unused_search_finder,$exclude$" | table app owner name total_run_time runs ko_result</query>
+          <earliest>-1m</earliest><latest>now</latest>
+        </search>
+        <option name="count">25</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel depends="$do_disable$">
+      <title>Step 2 - EXECUTED: unused searches disabled</title>
+      <table>
+        <search>
+          <query>| `uks_candidates($days$)` | search verdict="unused" | sort - total_run_time | kodisable action=disable confirm=true exclude_apps="splunk_instrumentation,splunk_monitoring_console,splunk_archiver,unused_search_finder,$exclude$" | table app owner name ko_result</query>
+          <earliest>-1m</earliest><latest>now</latest>
+        </search>
+        <option name="count">25</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Change log (everything this app has changed)</title>
+      <table>
+        <search>
+          <query>index=_internal source=*unused_search_finder.log* earliest=-90d | spath | table _time user action result app owner name | sort - _time</query>
+          <earliest>-1m</earliest><latest>now</latest>
+        </search>
+        <option name="count">25</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Restore - re-enable everything this app disabled</title>
+      <input type="text" token="typed_restore" searchWhenChanged="true">
+        <label>Type RESTORE to re-enable</label>
+        <change>
+          <condition value="RESTORE">
+            <set token="do_restore">true</set>
+          </condition>
+          <condition>
+            <unset token="do_restore"/>
+          </condition>
+        </change>
+      </input>
+      <table>
+        <search>
+          <query>index=_internal source=*unused_search_finder.log* earliest=-90d | spath | search action=disable result=disabled | dedup app owner name | table app owner name | kodisable action=enable | table app owner name ko_result</query>
+          <earliest>-1m</earliest><latest>now</latest>
+        </search>
+        <option name="count">25</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+    <panel depends="$do_restore$">
+      <title>EXECUTED: re-enabled</title>
+      <table>
+        <search>
+          <query>index=_internal source=*unused_search_finder.log* earliest=-90d | spath | search action=disable result=disabled | dedup app owner name | table app owner name | kodisable action=enable confirm=true | table app owner name ko_result</query>
+          <earliest>-1m</earliest><latest>now</latest>
+        </search>
+        <option name="count">25</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+</form>

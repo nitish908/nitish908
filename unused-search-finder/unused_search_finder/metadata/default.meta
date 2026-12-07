@@ -1,0 +1,9 @@
+[]
+access = read : [ * ], write : [ admin ]
+export = system
+
+[commands]
+export = system
+
+[macros]
+export = system

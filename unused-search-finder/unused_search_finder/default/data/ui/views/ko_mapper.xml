@@ -1,0 +1,61 @@
+<form version="1.1" theme="dark">
+  <label>Knowledge Object Mapper</label>
+  <description>Dependencies between saved searches, dashboards, macros, lookups, event types and data models. Use it to see what breaks if you disable or delete something.</description>
+  <fieldset submitButton="true" autoRun="false">
+    <input type="text" token="obj" searchWhenChanged="false">
+      <label>Object name (wildcards ok)</label>
+      <default>*</default>
+    </input>
+    <input type="dropdown" token="direction">
+      <label>Direction</label>
+      <choice value="usedby">Who depends on it (impact)</choice>
+      <choice value="uses">What it depends on</choice>
+      <choice value="both">Both</choice>
+      <default>usedby</default>
+    </input>
+    <input type="dropdown" token="depth">
+      <label>Depth</label>
+      <choice value="1">1</choice>
+      <choice value="2">2</choice>
+      <choice value="3">3</choice>
+      <choice value="5">5</choice>
+      <default>3</default>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <title>Impact of the selected object</title>
+      <table>
+        <search><query>| komap view=impact obj="$obj$" direction=$direction$ depth=$depth$ | table start_type start_app start_name direction distance type app name disabled relation</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="count">25</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Broken references (target does not exist)</title>
+      <table>
+        <search><query>| komap view=broken | table src_type src_app src_name relation dst_type dst_name</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+    <panel>
+      <title>Orphans (nothing uses them) - macros, lookups, event types, data models</title>
+      <table>
+        <search><query>| komap view=orphans types="macro,lookup,eventtype,datamodel" | table type app name owner sharing uses_count</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>All dependency edges</title>
+      <table>
+        <search><query>| komap view=edges | table src_type src_app src_name relation dst_type dst_name dst_exists</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="count">25</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+</form>

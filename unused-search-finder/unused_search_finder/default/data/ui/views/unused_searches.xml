@@ -1,0 +1,85 @@
+<form version="1.1" theme="dark">
+  <label>Unused Searches</label>
+  <description>Enabled scheduled searches with no references, no alert actions, no summary indexing and no user runs - ranked by the resources they consume.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="days" searchWhenChanged="true">
+      <label>Look-back window</label>
+      <choice value="7">7 days</choice>
+      <choice value="14">14 days</choice>
+      <choice value="30">30 days</choice>
+      <choice value="60">60 days</choice>
+      <choice value="90">90 days</choice>
+      <default>30</default>
+    </input>
+    <input type="dropdown" token="verdict" searchWhenChanged="true">
+      <label>Verdict</label>
+      <choice value="unused">unused</choice>
+      <choice value="suspect">suspect (alert actions never fired)</choice>
+      <choice value="in_use">in_use</choice>
+      <choice value="*">all</choice>
+      <default>unused</default>
+    </input>
+    <input type="text" token="app" searchWhenChanged="true">
+      <label>App (wildcards ok)</label>
+      <default>*</default>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <single>
+        <title>Unused searches</title>
+        <search><query>| `uks_candidates($days$)` | search verdict="unused" | stats count</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Runtime they burn (sec)</title>
+        <search><query>| `uks_candidates($days$)` | search verdict="unused" | stats sum(total_run_time) as t</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Share of all scheduler runtime (%)</title>
+        <search><query>| `uks_candidates($days$)` | search verdict="unused" | stats sum(runtime_pct) as p | eval p=round(p,1)</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Suspect (alerts never fired)</title>
+        <search><query>| `uks_candidates($days$)` | search verdict="suspect" | stats count</query><earliest>-1m</earliest><latest>now</latest></search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Candidates</title>
+      <table>
+        <search>
+          <query>| `uks_candidates($days$)` | search verdict="$verdict$" app="$app$" | sort - total_run_time | table app owner name verdict why cron_schedule runs skipped failed zero_result_runs total_run_time avg_run_time max_run_time runtime_pct last_run user_runs ref_count actions search | eval last_run=if(last_run>0, strftime(last_run, "%F %T"), "never")</query>
+          <earliest>-1m</earliest><latest>now</latest>
+        </search>
+        <option name="count">25</option>
+        <option name="drilldown">cell</option>
+        <drilldown>
+          <link target="_blank">ko_mapper?form.obj=$row.name$&amp;form.direction=usedby</link>
+        </drilldown>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Why "in_use"? (searches protected by a reference, summary indexing, user runs or fired alerts)</title>
+      <table>
+        <search>
+          <query>| `uks_candidates($days$)` | search verdict="in_use" | sort - total_run_time | table app name why total_run_time runs | head 50</query>
+          <earliest>-1m</earliest><latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+</form>
