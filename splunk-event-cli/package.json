@@ -7,7 +7,7 @@
     "splunk-eb": "bin/splunk-eb.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=12"
   },
   "license": "UNLICENSED",
   "private": true,

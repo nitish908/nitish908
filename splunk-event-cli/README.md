@@ -2,7 +2,7 @@
 
 Command-line replacement for **Event Builder For Splunk v2.0.1** (the Tauri desktop app).
 Everything the GUI did — connection setup, picking log types, generating realistic events and
-streaming them to Splunk HTTP Event Collector — is now a CLI. Zero dependencies, Node 18+.
+streaming them to Splunk HTTP Event Collector — is now a CLI. Zero dependencies, Node 12+.
 
 ```bash
 node bin/splunk-eb.js --help      # or: npm link  ->  splunk-eb --help

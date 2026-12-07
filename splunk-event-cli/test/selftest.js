@@ -23,7 +23,11 @@ setTimeout(async () => {
     cli('config', 'set', 'hecToken', 'wrong');
     ok(cli('run', '--types', 'cisco_asa', '--count', '3', '--quiet').status === 1, 'bad HEC token -> exit 1');
     ok(cli('run', '--types', 'nope', '--dry-run').status === 2, 'unknown log type -> exit 2');
-    const s = await (await fetch(U + '/__stats')).json();
+    const s = await new Promise((resolve, reject) => {
+      require('http').get(U + '/__stats', (res) => {
+        let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve(JSON.parse(b)));
+      }).on('error', reject);
+    });
     ok(s.events >= 190 && s.byIndex.linux === s.events, 'server saw events routed to the "linux" index');
   } finally { mock.kill(); console.log(fail ? `\n${fail} FAILED` : '\nall passed'); process.exit(fail ? 1 : 0); }
 }, 800);

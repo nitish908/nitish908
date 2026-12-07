@@ -37,7 +37,8 @@ async function testConnection({ splunkUrl, splunkToken, verifySsl }) {
   }
   let info = {};
   try {
-    const c = JSON.parse(res.body).entry?.[0]?.content || {};
+    const parsed = JSON.parse(res.body);
+    const c = (parsed.entry && parsed.entry[0] && parsed.entry[0].content) || {};
     info = { serverName: c.serverName, version: c.version, build: c.build, os: c.os_name };
   } catch { /* body shape is informational only */ }
   return info;
