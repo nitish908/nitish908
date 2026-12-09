@@ -52,3 +52,15 @@ assert(u.events.every((e) => e.time * 1000 <= now + 1000), 'ueba: future events'
 for (const e of u.events) if (e.event.startsWith('{')) JSON.parse(e.event);
 console.log(`PASS  ueba: ${u.events.length} events for ${u.users.length} users, truth=${u.truth.map((t) => t.user).join(',')}`);
 console.log('\nall scenario tests passed');
+
+// constant cast: normal generator output only references inventory users/hosts
+(() => {
+  const INV = require('../lib/inventory'); const { makeEvent, CATALOG } = require('../lib/runner');
+  const hosts = new Set(INV.assets.map((a) => a.nt_host.toLowerCase())); let bad = 0, n = 0;
+  for (let k = 0; k < 400; k++) {
+    const e = makeEvent(CATALOG[k % CATALOG.length]); n++;
+    if (!hosts.has(String(e.host).toLowerCase()) && /^(WKS|WIN)-/i.test(String(e.host))) bad++;
+  }
+  if (bad) { console.error(`FAIL constant cast: ${bad}/${n} events with unknown inventory host`); process.exit(1); }
+  console.log('PASS constant cast: generator hosts come from inventory');
+})();

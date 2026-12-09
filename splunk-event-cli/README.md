@@ -130,3 +130,23 @@ separate product that needs its own data-source setup; this tool only supplies t
 
 ### Caveat
 ES correlation searches read CIM data models. Raw events reach them only if the matching Splunk Add-ons are installed.
+
+## Constant assets & users in the normal log stream (v2.4)
+
+`run` / `send` now emit logs for a **fixed company** instead of random names: the same 68 users, 73 hosts
+(`WKS-<DEPT>-NN`, `WIN-DC01`, `web-prod-01`, ...), their IPs and a fixed pool of external IPs
+(~12% from a 10-IP "bad" pool, handy for threat-intel matching). Every field in the log is real detail:
+user, host, IP, email/UPN, and for Okta/Entra/O365 the user's office egress IP + city/country (4% of events come
+from another country so "new geo" / impossible-travel searches have something to find). The HEC `host` equals the
+host named inside the event, and DNS logs come from a DC.
+
+```bash
+node bin/splunk-eb.js inventory show                       # the cast, incl. external IPs
+node bin/splunk-eb.js inventory init --out inventory.json  # editable copy: identities, assets, externalIps
+node bin/splunk-eb.js --inventory inventory.json run ...   # or: export SPLUNK_EB_INVENTORY=inventory.json
+node bin/splunk-eb.js inventory export --out ./es         # optional: ES asset/identity lookups matching the logs
+```
+
+Populate ES assets/identities yourself from that same list and write your own detections against the live stream.
+Caveat: only the core fields are inventory-driven; other template fields stay random, and ES correlation searches
+still need the CIM Technology Add-ons for field extraction.

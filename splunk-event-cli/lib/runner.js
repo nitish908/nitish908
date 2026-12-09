@@ -1,20 +1,25 @@
 'use strict';
 const { CATALOG, TEMPLATES, randomHost, timestamp } = require('./generators');
+const INV = require('./inventory');
 const { sendHec } = require('./splunk');
 
 const TICK_MS = 100;           // generation granularity
 const BATCH = 1000;            // max events per HEC POST
 const MAX_QUEUE = 200000;      // drop oldest beyond this (backpressure guard)
 
+// The HEC "host" is the host named inside the event (ComputerName / syslog host), so host == the asset in the log text.
+function hostOf(event) {
+  if (typeof event === 'string') {
+    const m = event.match(/ComputerName=(\S+)/) || event.match(/"ComputerName":"([^"]+)"/) || event.match(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)? (\S+) /);
+    if (m && INV.host(m[1])) return INV.host(m[1]).nt_host;
+  }
+  return randomHost();
+}
+
 function makeEvent(entry, indexOverride) {
   const gen = TEMPLATES[entry.sourcetype];
-  return {
-    index: indexOverride || entry.index,
-    sourcetype: entry.sourcetype,
-    host: randomHost(),
-    source: entry.name,
-    event: gen ? gen() : `${timestamp()} synthetic event from ${entry.name}`,
-  };
+  const event = gen ? gen() : `${timestamp()} synthetic event from ${entry.name}`;
+  return { index: indexOverride || entry.index, sourcetype: entry.sourcetype, host: hostOf(event), source: entry.name, event };
 }
 
 // Same round-robin-over-selected-types idea as the GUI's generator (t8),

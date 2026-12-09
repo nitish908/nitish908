@@ -131,4 +131,22 @@ function userScore(i) {
   return Math.min(100, s);
 }
 
-module.exports = { SEED, SITES, identities, assets, byUser, byHost, ws, host, PRIORITY_MULT, assetScore, userScore };
+const listeners = [];
+// Replace the built-in company with the contents of a JSON file (see `inventory init`). Arrays are mutated in place
+// so everything that already holds a reference (generators, scenarios) sees the new data.
+function loadFile(file) {
+  const j = JSON.parse(require('fs').readFileSync(file, 'utf8'));
+  if (!Array.isArray(j.identities) || !Array.isArray(j.assets) || !j.identities.length || !j.assets.length) throw new Error('inventory file needs non-empty "identities" and "assets" arrays');
+  const fix = (o) => Object.assign({ category: [], site: SITES[0], priority: 'medium', bunit: '', watchlist: false }, o);
+  const ids = j.identities.map((i) => Object.assign(fix(i), { type: i.type || 'user', email: i.email || `${i.username}@company.com`, upn: i.upn || `${i.username}@company.onmicrosoft.com`, first: i.first || i.username, last: i.last || '' }));
+  const as = j.assets.map((a) => Object.assign(fix(a), { type: a.type || 'workstation', os: a.os || 'Windows 11', family: a.family || (/^(windows|macos)/i.test(a.os || 'Windows') ? 'windows' : 'linux'), role: a.role || a.type || 'workstation', owner: a.owner || '', dns: a.dns || `${String(a.nt_host).toLowerCase()}.corp.local`, mac: a.mac || '', cim_entity_zone: a.cim_entity_zone || 'corp' }));
+  for (const a of as) if (!a.nt_host || !a.ip) throw new Error('every asset needs nt_host and ip');
+  for (const i of ids) if (!i.username) throw new Error('every identity needs username');
+  identities.splice(0, identities.length, ...ids); assets.splice(0, assets.length, ...as);
+  for (const k of Object.keys(byUser)) delete byUser[k]; for (const k of Object.keys(byHost)) delete byHost[k];
+  ids.forEach((i) => { byUser[i.username] = i; }); as.forEach((a) => { byHost[a.nt_host.toLowerCase()] = a; });
+  if (j.externalIps) { try { const E = require('./entities').external; if (Array.isArray(j.externalIps.bad)) E.bad.splice(0, E.bad.length, ...j.externalIps.bad); if (Array.isArray(j.externalIps.normal)) E.normal.splice(0, E.normal.length, ...j.externalIps.normal); } catch (e) { /* entities not loaded yet */ } }
+  listeners.forEach((f) => f());
+}
+const onChange = (f) => { listeners.push(f); };
+module.exports = { loadFile, onChange, SEED, SITES, identities, assets, byUser, byHost, ws, host, PRIORITY_MULT, assetScore, userScore };

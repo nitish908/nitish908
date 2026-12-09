@@ -6,7 +6,7 @@ const splunk = require('../lib/splunk');
 const { run, makeEvent } = require('../lib/runner');
 const { CATALOG } = require('../lib/generators');
 
-const VERSION = '2.3.0';
+const VERSION = '2.4.0';
 const BOOL_FLAGS = new Set(['help', 'h', 'json', 'dry-run', 'quiet', 'q', 'hec', 'verify-ssl', 'no-verify-ssl', 'version', 'v', 'stdin', 'all', 'reveal', 'risk']);
 
 const HELP = `splunk-eb ${VERSION} - generate realistic test logs and send them to Splunk HEC (CLI edition of "Event Builder For Splunk")
@@ -59,6 +59,7 @@ ATTACK SCENARIOS (correlated events for building / testing security detections)
 
 ENTERPRISE SECURITY (asset & identity, RBA, UEBA)
   inventory show [--json]             The simulated company: users, admins, workstations, servers (all scenario/UEBA logs use these)
+  inventory init --out FILE           Write the built-in company as editable JSON (identities, assets, externalIps) - edit it, then use --inventory FILE
   inventory export --out DIR          Write ES Asset & Identity lookups (as an installable app) + RBA score tables + setup notes
   scenario run <name|all> --risk      Also send risk events (index=risk, sourcetype=stash) scored by asset/identity priority
   scenario rules                      Print the RBA rule table: severity -> base score
@@ -287,6 +288,13 @@ async function sendEvents(cfg, events) {
 function cmdInventory(pos, flags) {
   const INV = require('../lib/inventory');
   const sub = pos.shift() || 'show';
+  if (sub === 'init') {
+    const out = flags.out || die('Usage: splunk-eb inventory init --out inventory.json', 2);
+    const E = require('../lib/entities');
+    require('fs').writeFileSync(String(out), JSON.stringify({ identities: INV.identities, assets: INV.assets, externalIps: { bad: E.external.bad, normal: E.external.normal } }, null, 2));
+    console.log(`Wrote ${out}. Edit it, then run with:  --inventory ${out}   (or SPLUNK_EB_INVENTORY=${out})`);
+    return;
+  }
   if (sub === 'show') {
     if (flags.json) return console.log(JSON.stringify({ identities: INV.identities, assets: INV.assets }, null, 2));
     console.log(`${INV.identities.length} identities, ${INV.assets.length} assets\n`);
@@ -294,6 +302,8 @@ function cmdInventory(pos, flags) {
     for (const i of INV.identities) console.log(`  ${i.username.padEnd(16)} ${i.bunit.padEnd(12)} ${i.priority.padEnd(9)} ${i.category.join('|')}${i.watchlist ? '  [watchlist]' : ''}`);
     console.log('\nASSETS (host | ip | priority | owner/role)');
     for (const a of INV.assets) console.log(`  ${a.nt_host.padEnd(15)} ${a.ip.padEnd(14)} ${a.priority.padEnd(9)} ${a.type === 'workstation' ? 'owner=' + a.owner : a.role}`);
+    const X = require('../lib/entities').external;
+    console.log(`\nEXTERNAL IPs  bad (threat-intel candidates, ~12% of external traffic): ${X.bad.join(' ')}\n              normal: ${X.normal.join(' ')}`);
     return;
   }
   if (sub === 'export') {
@@ -401,6 +411,8 @@ async function cmdScenario(pos, flags) {
   if (flags.version || flags.v || cmd === 'version') return console.log(VERSION);
   if (!cmd || flags.help || flags.h || cmd === 'help') return console.log(HELP);
   try {
+    const invFile = flags.inventory || process.env.SPLUNK_EB_INVENTORY;
+    if (invFile && cmd !== 'version') require('../lib/inventory').loadFile(String(invFile));
     switch (cmd) {
       case 'config': return await cmdConfig(pos, flags);
       case 'test': return await cmdTest(flags);
