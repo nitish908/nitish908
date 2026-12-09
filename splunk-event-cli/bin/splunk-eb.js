@@ -6,7 +6,7 @@ const splunk = require('../lib/splunk');
 const { run, makeEvent } = require('../lib/runner');
 const { CATALOG } = require('../lib/generators');
 
-const VERSION = '2.1.1';
+const VERSION = '2.2.0';
 const BOOL_FLAGS = new Set(['help', 'h', 'json', 'dry-run', 'quiet', 'q', 'hec', 'verify-ssl', 'no-verify-ssl', 'version', 'v', 'stdin', 'all', 'reveal']);
 
 const HELP = `splunk-eb ${VERSION} - generate realistic test logs and send them to Splunk HEC (CLI edition of "Event Builder For Splunk")
@@ -45,6 +45,16 @@ run options
   --dry-run          Print events as JSON lines on stdout instead of sending
   -q, --quiet        No per-second status line
   --verify-ssl | --no-verify-ssl   Override certificate verification for this run
+
+ATTACK SCENARIOS (correlated events for building / testing security detections)
+  scenario list                       List scenarios with the MITRE techniques they simulate
+  scenario run <name|all> [options]   Send the scenario's events (same attacker IP / victim user across sourcetypes)
+      --times N        Repeat N times, each with a different attacker/victim (default 1)
+      --spread 6h      Back-date: spread the N runs over the last 6h (default: all end now)
+      --index NAME     Send everything to this index instead of each type's own index
+      --seed N         Reproducible attacker/victim choice
+      --dry-run        Print events as JSON lines instead of sending
+  scenario spl <name|all>             Print ready-made detection searches (SPL) for the scenario
 
 ENVIRONMENT (override the config file)
   SPLUNK_URL SPLUNK_TOKEN SPLUNK_HEC_URL SPLUNK_HEC_TOKEN SPLUNK_VERIFY_SSL SPLUNK_EPS SPLUNK_EB_CONFIG
@@ -251,6 +261,66 @@ async function cmdRun(flags) {
   process.exit(stats.failedEvents || stats.stopReason === 'too many consecutive HEC errors' ? 1 : 0);
 }
 
+
+async function cmdScenario(pos, flags) {
+  const SC = require('../lib/scenarios');
+  const sub = pos.shift();
+  if (!sub || sub === 'list') {
+    for (const s of SC.list()) console.log(`${s.name.padEnd(28)} ${Math.round(s.durationMs / 60000)} min  ${s.title}\n${' '.repeat(28)} ${s.mitre}`);
+    return;
+  }
+  const which = pos[0];
+  if (!which) die('Usage: splunk-eb scenario <list|run|spl> <name|all>', 2);
+  const chosen = which === 'all' ? SC.names() : which.split(',');
+  for (const n of chosen) if (!SC.get(n)) die(`Unknown scenario "${n}". Known: ${SC.names().join(', ')}`, 2);
+
+  if (sub === 'spl') {
+    for (const n of chosen) {
+      const s = SC.get(n);
+      console.log(`### ${s.name} - ${s.title}\n### MITRE: ${s.mitre}\n`);
+      for (const d of s.detect) console.log(`-- ${d.name}\n${d.spl}\n`);
+    }
+    return;
+  }
+  if (sub !== 'run') die(`Unknown scenario command "${sub}"`, 2);
+
+  const times = flags.times !== undefined ? Number(flags.times) : 1;
+  if (!Number.isInteger(times) || times < 1) die(`Bad --times "${flags.times}"`, 2);
+  const spreadMs = flags.spread !== undefined ? parseDuration(flags.spread) : 0;
+  const dryRun = !!flags['dry-run'];
+  const seed = flags.seed !== undefined ? Number(flags.seed) : undefined;
+  const { cfg } = effectiveCfg(flags);
+  if (!dryRun) {
+    if (!cfg.hecToken) die('HEC token not set. Run: echo "$TOKEN" | splunk-eb config set hecToken -', 2);
+    if (!cfg.hecUrl) die('HEC URL not set. Run: splunk-eb config set hecUrl https://host:8088', 2);
+  }
+  const now = Date.now();
+  const events = [];
+  let runNo = 0;
+  for (const n of chosen) {
+    for (let k = 0; k < times; k++) {
+      // spread: run k ends somewhere in the last `spread` ms (evenly staggered); otherwise everything ends now
+      const endMs = spreadMs ? now - Math.floor((spreadMs * (times - 1 - k)) / Math.max(times, 1)) : now;
+      const { scenario, events: ev, ctx } = SC.build(n, { endMs, seed: seed !== undefined ? seed + runNo : undefined, index: flags.index });
+      runNo++;
+      events.push(...ev);
+      console.error(`${scenario.name} #${k + 1}: ${ev.length} events  attacker=${ctx.attacker} victim=${ctx.user} host=${ctx.server}/${ctx.workstation}/${ctx.linuxHost}`);
+    }
+  }
+  events.sort((a, b) => a.time - b.time);
+  if (dryRun) { for (const e of events) console.log(JSON.stringify(e)); return; }
+  const { sendHec } = require('../lib/splunk');
+  let sent = 0;
+  for (let i = 0; i < events.length; i += 1000) {
+    const batch = events.slice(i, i + 1000);
+    try { await sendHec(cfg, batch); sent += batch.length; }
+    catch (e) { console.error(`error: ${e.message}`); console.error(`Sent ${sent} of ${events.length} events before failing.`); process.exit(1); }
+  }
+  const idx = [...new Set(events.map((e) => e.index))].sort().join(', ');
+  console.error(`\nDone: ${sent} events sent to HEC. Indexes: ${idx}`);
+  console.error('Search them with e.g.:  | tstats count where index=* earliest=-24h by index, sourcetype');
+}
+
 // -------------------------------------------------------------------- main
 (async () => {
   const { pos, flags } = parseArgs(process.argv.slice(2));
@@ -264,6 +334,7 @@ async function cmdRun(flags) {
       case 'types': return cmdTypes(pos, flags);
       case 'preview': return cmdPreview(flags);
       case 'run': case 'send': return await cmdRun(flags);
+      case 'scenario': case 'scenarios': return await cmdScenario(pos, flags);
       default: die(`Unknown command "${cmd}". Try: splunk-eb --help`, 2);
     }
   } catch (e) { die(e.message); }

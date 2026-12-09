@@ -29,5 +29,15 @@ setTimeout(async () => {
       }).on('error', reject);
     });
     ok(s.events >= 190 && s.byIndex.linux === s.events, 'server saw events routed to the "linux" index');
+    // scenarios: correlated attack events, back-dated with HEC "time", each routed to its own index
+    cli('config', 'set', 'hecToken', 'hec-token-456');
+    const sc = cli('scenario', 'run', 'all', '--seed', '1', '--times', '2', '--spread', '1h');
+    ok(sc.status === 0 && /Done: \d+ events sent/.test(sc.stderr), `scenario run all (${(sc.stderr.match(/Done: (\d+)/) || [])[1]} events)`);
+    const s2 = await new Promise((resolve, reject) => {
+      require('http').get(U + '/__stats', (res) => { let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve(JSON.parse(b))); }).on('error', reject);
+    });
+    ok(['windows', 'edr', 'identity', 'aws', 'o365', 'dns', 'proxy', 'web'].every((i) => s2.byIndex[i] > 0), 'scenarios landed in windows/edr/identity/aws/o365/dns/proxy/web indexes');
+    ok(cli('scenario', 'run', 'nope', '--dry-run').status === 2, 'unknown scenario -> exit 2');
+    ok(/index=linux sourcetype=linux_secure/.test(cli('scenario', 'spl', 'ssh_bruteforce').stdout), 'scenario spl prints detection searches');
   } finally { mock.kill(); console.log(fail ? `\n${fail} FAILED` : '\nall passed'); process.exit(fail ? 1 : 0); }
 }, 800);

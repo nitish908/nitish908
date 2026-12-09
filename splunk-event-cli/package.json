@@ -1,6 +1,6 @@
 {
   "name": "splunk-event-cli",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "CLI replacement for Event Builder For Splunk: generate realistic test logs and send them to Splunk HEC",
   "type": "commonjs",
   "bin": {
@@ -12,7 +12,7 @@
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
-    "test": "node test/selftest.js",
+    "test": "node test/selftest.js && node test/scenario-test.js",
     "mock": "node test/mock-splunk.js"
   }
 }

@@ -56,3 +56,35 @@ token, otherwise HEC rejects the events — or send everything to one index with
 
 ## Test
 `npm test` runs the CLI against `test/mock-splunk.js`, a fake Splunk that validates paths, auth headers and payload shape.
+
+
+## Attack scenarios (for security use cases / detections)
+
+`run` produces independent random events: fine for volume, useless for detections. `scenario` produces
+**correlated attack stories** - the same attacker IP, victim account and hosts appear across several
+sourcetypes in a believable order, back-dated with the HEC `time` field.
+
+```bash
+node bin/splunk-eb.js scenario list
+node bin/splunk-eb.js scenario run all                       # every scenario once, ending "now"
+node bin/splunk-eb.js scenario run all --times 5 --spread 24h # 5 runs of each, spread over the last 24h
+node bin/splunk-eb.js scenario run ransomware --dry-run      # print instead of send
+node bin/splunk-eb.js scenario spl all                       # ready-made detection searches (SPL)
+```
+
+| Scenario | Sourcetypes | MITRE |
+|---|---|---|
+| `ssh_bruteforce` | linux_secure, linux:audit, cisco:asa | T1110.001, T1078 |
+| `rdp_bruteforce_persistence` | WinEventLog:Security (4625/4624/4672/4688/4720/4732/4698), cisco:asa | T1110.003, T1021.001, T1059.001, T1136.001, T1053.005 |
+| `c2_beaconing` | microsoft:dns, squid, crowdstrike, cisco:asa | T1071.001, T1568.002 |
+| `data_exfiltration` | o365 (FileDownloaded), WinEventLog 4688, cisco:asa, squid | T1530, T1560.001, T1567.002 |
+| `cloud_account_takeover` | OktaIM2:log, azure:aad:signin, o365 (New-InboxRule), aws:cloudtrail | T1110.003, T1078.004, T1114.003, T1098, T1562.008 |
+| `web_attack_webshell` | access_combined, apache:error, linux:audit | T1595, T1190, T1505.003 |
+| `ransomware` | WinEventLog Security+System, crowdstrike, ms:defender:atp, sentinelone:activity | T1021.002, T1569.002, T1490, T1486 |
+
+Options: `--times N`, `--spread 6h`, `--index NAME` (override per-type index), `--seed N` (reproducible), `--dry-run`.
+Each run picks a different attacker IP / victim user / hosts. Events go to each sourcetype's own index unless `--index` is given.
+
+The `scenario spl` searches use `rex` on the raw text where possible, so they work without the Splunk Add-ons.
+If you install the official TAs, field names (e.g. `src`, `user`) will differ - adapt the searches.
+These are simulated logs for building and testing detections in a lab, not real attack traffic.

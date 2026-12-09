@@ -56,7 +56,7 @@ async function hecHealth({ hecUrl, hecToken, verifySsl }) {
 async function sendHec({ hecUrl, hecToken, verifySsl }, events) {
   const url = `${hecUrl.replace(/\/+$/, '')}/services/collector/event`;
   const body = events
-    .map((e) => JSON.stringify({ index: e.index, sourcetype: e.sourcetype, host: e.host, source: e.source, event: e.event }))
+    .map((e) => JSON.stringify(e.time ? { time: e.time, index: e.index, sourcetype: e.sourcetype, host: e.host, source: e.source, event: e.event } : { index: e.index, sourcetype: e.sourcetype, host: e.host, source: e.source, event: e.event }))
     .join('\n');
   let res;
   try {
