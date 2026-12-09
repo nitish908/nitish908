@@ -88,3 +88,45 @@ Each run picks a different attacker IP / victim user / hosts. Events go to each 
 The `scenario spl` searches use `rex` on the raw text where possible, so they work without the Splunk Add-ons.
 If you install the official TAs, field names (e.g. `src`, `user`) will differ - adapt the searches.
 These are simulated logs for building and testing detections in a lab, not real attack traffic.
+
+
+## Enterprise Security: assets, identities, RBA scores, UEBA (v2.3)
+
+All scenario / UEBA logs use one fixed fake company (`splunk-eb inventory show`: 60 users + 4 admin + 4 service
+accounts, 60 workstations, 13 servers). `inventory export` writes **the same entities** as ES lookups:
+
+```bash
+node bin/splunk-eb.js inventory export --out ./es-content
+```
+- `es_sim_inventory.tgz` - install as an app; lookups `sim_assets` and `sim_identities` in the ES column layout
+- `assets_details.csv` - hostname, IP, MAC, OS, role, owner, site, priority, criticality score
+- `risk_scores_assets.csv`, `risk_scores_users.csv` - suggested RBA score, multiplier and risk-incident threshold per object
+- `risk_rules.csv` - base score per detection (severity: low 20, medium 40, high 60, critical 80)
+- `README_ES_SETUP.txt` - how to register the lookups in ES (Configure > Data Enrichment > Asset and Identity Management)
+
+### More use cases (16 scenarios)
+`ssh_bruteforce rdp_bruteforce_persistence c2_beaconing data_exfiltration cloud_account_takeover web_attack_webshell ransomware`
+plus `kerberoasting dcsync pass_the_hash_lateral lsass_credential_dump phishing_macro_execution dns_tunneling cryptominer s3_public_exposure k8s_privileged_pod`.
+`scenario list` shows MITRE techniques; `scenario spl all` prints detection searches.
+
+### RBA
+`scenario run all --risk` additionally writes risk events (`index=risk`, `sourcetype=stash`) with
+`risk_score = base(severity) x multiplier(priority of the risk object)`; multipliers low 0.5 / medium 1 / high 1.5 / critical 2.
+`scenario rules` prints the table. Example: sum risk per object in 24h and alert at a threshold:
+```
+index=risk earliest=-24h | stats sum(risk_score) as total dc(search_name) as rules values(annotations.mitre_attack.mitre_technique_id) as techniques by risk_object, risk_object_type | where total>=100 AND rules>=2 | sort - total
+```
+
+### UEBA
+```bash
+node bin/splunk-eb.js ueba run --days 14 --users 30 --anomalies 4    # baseline + injected anomalies, truth -> ueba_truth.csv
+node bin/splunk-eb.js ueba spl                                        # baseline-deviation searches
+```
+Normal behaviour: per-user working hours (per site timezone), home country, peer-group servers, file-download
+and web volumes. Injected (yesterday): off-hours login from Russia + first-ever DB/DC access, 400-file download +
+large uploads, failed-logon spike then success, peer-group deviation. The ground truth is in the CSV only, never in the logs.
+This produces data for baselining and anomaly analytics (Splunk UBA, MLTK, ES behavioural searches). Splunk UBA is a
+separate product that needs its own data-source setup; this tool only supplies the events.
+
+### Caveat
+ES correlation searches read CIM data models. Raw events reach them only if the matching Splunk Add-ons are installed.

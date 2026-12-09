@@ -1,6 +1,6 @@
 {
   "name": "splunk-event-cli",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "CLI replacement for Event Builder For Splunk: generate realistic test logs and send them to Splunk HEC",
   "type": "commonjs",
   "bin": {

@@ -39,5 +39,17 @@ setTimeout(async () => {
     ok(['windows', 'edr', 'identity', 'aws', 'o365', 'dns', 'proxy', 'web'].every((i) => s2.byIndex[i] > 0), 'scenarios landed in windows/edr/identity/aws/o365/dns/proxy/web indexes');
     ok(cli('scenario', 'run', 'nope', '--dry-run').status === 2, 'unknown scenario -> exit 2');
     ok(/index=linux sourcetype=linux_secure/.test(cli('scenario', 'spl', 'ssh_bruteforce').stdout), 'scenario spl prints detection searches');
+    // risk events, UEBA, inventory export
+    const rk = cli('scenario', 'run', 'ransomware', '--risk', '--seed', '2');
+    const s3 = await new Promise((resolve, reject) => { require('http').get(U + '/__stats', (res) => { let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve(JSON.parse(b))); }).on('error', reject); });
+    ok(rk.status === 0 && s3.byIndex.risk >= 4, `scenario --risk sends risk events to index=risk (${s3.byIndex.risk})`);
+    const tf = path.join(path.dirname(cfg), 'truth.csv');
+    const ue = cli('ueba', 'run', '--days', '5', '--users', '8', '--anomalies', '2', '--seed', '4', '--truth', tf);
+    ok(ue.status === 0 && fs.existsSync(tf) && fs.readFileSync(tf, 'utf8').trim().split('\n').length === 3, 'ueba run sends baseline + writes ground-truth csv (2 anomalies)');
+    const out = path.join(path.dirname(cfg), 'es');
+    const ex = cli('inventory', 'export', '--out', out);
+    ok(ex.status === 0 && fs.existsSync(path.join(out, 'es_sim_inventory/lookups/sim_assets.csv')) && fs.existsSync(path.join(out, 'risk_scores_users.csv')), 'inventory export writes ES lookups and score tables');
+    const hdr = fs.readFileSync(path.join(out, 'es_sim_inventory/lookups/sim_assets.csv'), 'utf8').split('\n')[0];
+    ok(hdr.startsWith('ip,mac,nt_host,dns,owner,priority'), 'asset lookup has the ES column layout');
   } finally { mock.kill(); console.log(fail ? `\n${fail} FAILED` : '\nall passed'); process.exit(fail ? 1 : 0); }
 }, 800);

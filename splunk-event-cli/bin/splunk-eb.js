@@ -6,8 +6,8 @@ const splunk = require('../lib/splunk');
 const { run, makeEvent } = require('../lib/runner');
 const { CATALOG } = require('../lib/generators');
 
-const VERSION = '2.2.0';
-const BOOL_FLAGS = new Set(['help', 'h', 'json', 'dry-run', 'quiet', 'q', 'hec', 'verify-ssl', 'no-verify-ssl', 'version', 'v', 'stdin', 'all', 'reveal']);
+const VERSION = '2.3.0';
+const BOOL_FLAGS = new Set(['help', 'h', 'json', 'dry-run', 'quiet', 'q', 'hec', 'verify-ssl', 'no-verify-ssl', 'version', 'v', 'stdin', 'all', 'reveal', 'risk']);
 
 const HELP = `splunk-eb ${VERSION} - generate realistic test logs and send them to Splunk HEC (CLI edition of "Event Builder For Splunk")
 
@@ -53,8 +53,18 @@ ATTACK SCENARIOS (correlated events for building / testing security detections)
       --spread 6h      Back-date: spread the N runs over the last 6h (default: all end now)
       --index NAME     Send everything to this index instead of each type's own index
       --seed N         Reproducible attacker/victim choice
+      --risk           Also emit risk events (index=risk) for the detections that would fire
       --dry-run        Print events as JSON lines instead of sending
   scenario spl <name|all>             Print ready-made detection searches (SPL) for the scenario
+
+ENTERPRISE SECURITY (asset & identity, RBA, UEBA)
+  inventory show [--json]             The simulated company: users, admins, workstations, servers (all scenario/UEBA logs use these)
+  inventory export --out DIR          Write ES Asset & Identity lookups (as an installable app) + RBA score tables + setup notes
+  scenario run <name|all> --risk      Also send risk events (index=risk, sourcetype=stash) scored by asset/identity priority
+  scenario rules                      Print the RBA rule table: severity -> base score
+  ueba run [--days 14 --users 30 --anomalies 4 --truth FILE]
+                                      N days of normal per-user behaviour + injected anomalies (UEBA baseline test data)
+  ueba spl                            UEBA-style detection searches (baseline deviation, first seen, peer group, z-score)
 
 ENVIRONMENT (override the config file)
   SPLUNK_URL SPLUNK_TOKEN SPLUNK_HEC_URL SPLUNK_HEC_TOKEN SPLUNK_VERIFY_SSL SPLUNK_EPS SPLUNK_EB_CONFIG
@@ -262,6 +272,63 @@ async function cmdRun(flags) {
 }
 
 
+
+async function sendEvents(cfg, events) {
+  const { sendHec } = require('../lib/splunk');
+  let sent = 0;
+  for (let i = 0; i < events.length; i += 1000) {
+    const batch = events.slice(i, i + 1000);
+    try { await sendHec(cfg, batch); sent += batch.length; }
+    catch (e) { console.error(`error: ${e.message}`); console.error(`Sent ${sent} of ${events.length} events before failing.`); process.exit(1); }
+  }
+  return sent;
+}
+
+function cmdInventory(pos, flags) {
+  const INV = require('../lib/inventory');
+  const sub = pos.shift() || 'show';
+  if (sub === 'show') {
+    if (flags.json) return console.log(JSON.stringify({ identities: INV.identities, assets: INV.assets }, null, 2));
+    console.log(`${INV.identities.length} identities, ${INV.assets.length} assets\n`);
+    console.log('IDENTITIES (user | bunit | priority | category)');
+    for (const i of INV.identities) console.log(`  ${i.username.padEnd(16)} ${i.bunit.padEnd(12)} ${i.priority.padEnd(9)} ${i.category.join('|')}${i.watchlist ? '  [watchlist]' : ''}`);
+    console.log('\nASSETS (host | ip | priority | owner/role)');
+    for (const a of INV.assets) console.log(`  ${a.nt_host.padEnd(15)} ${a.ip.padEnd(14)} ${a.priority.padEnd(9)} ${a.type === 'workstation' ? 'owner=' + a.owner : a.role}`);
+    return;
+  }
+  if (sub === 'export') {
+    const out = flags.out || die('Usage: splunk-eb inventory export --out DIR', 2);
+    const r = require('../lib/export').exportAll(String(out), require('../lib/scenarios').SCENARIOS);
+    console.log(`Wrote ${r.assets} assets and ${r.identities} identities to ${r.dir}`);
+    console.log(`  app: ${r.dir}/es_sim_inventory/  ${r.tgz ? 'and ' + r.tgz : '(tar not found - zip the folder yourself)'}`);
+    console.log(`  RBA scores: risk_scores_assets.csv, risk_scores_users.csv, risk_rules.csv     setup notes: README_ES_SETUP.txt`);
+    return;
+  }
+  die(`Unknown inventory command "${sub}"`, 2);
+}
+
+async function cmdUeba(pos, flags) {
+  const U = require('../lib/ueba');
+  const sub = pos.shift();
+  if (sub === 'spl') { for (const d of U.DETECT) console.log(`-- ${d.name}\n${d.spl}\n`); return; }
+  if (sub !== 'run') die('Usage: splunk-eb ueba <run|spl> [--days 14] [--users 30] [--anomalies 4] [--seed N] [--index X] [--truth FILE] [--dry-run]', 2);
+  const days = flags.days !== undefined ? Number(flags.days) : 14, users = flags.users !== undefined ? Number(flags.users) : 30, anomalies = flags.anomalies !== undefined ? Number(flags.anomalies) : 4;
+  for (const [k, v] of [['days', days], ['users', users], ['anomalies', anomalies]]) if (!Number.isInteger(v) || v < 0) die(`Bad --${k}`, 2);
+  const dryRun = !!flags['dry-run'];
+  const { cfg } = effectiveCfg(flags);
+  if (!dryRun && (!cfg.hecToken || !cfg.hecUrl)) die('HEC URL/token not set (see: splunk-eb config set ...)', 2);
+  const r = U.build({ days, users, anomalies, seed: flags.seed !== undefined ? Number(flags.seed) : undefined, index: flags.index });
+  console.error(`UEBA data: ${r.users.length} users x ${days} days -> ${r.events.length} events, ${r.truth.length} injected anomalies`);
+  const truthFile = flags.truth || 'ueba_truth.csv';
+  const rows = [['user', 'anomaly', 'when_utc', 'what', 'baseline']].concat(r.truth.map((t) => [t.user, t.anomaly, t.when, t.what, t.baseline]));
+  require('fs').writeFileSync(truthFile, rows.map((x) => x.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n') + '\n');
+  console.error(`Ground truth written to ${truthFile} (NOT in the logs). Expect your analytics to find these users:`);
+  for (const t of r.truth) console.error(`  ${t.user.padEnd(12)} ${t.anomaly}`);
+  if (dryRun) { for (const e of r.events) console.log(JSON.stringify(e)); return; }
+  const sent = await sendEvents(cfg, r.events);
+  console.error(`\nDone: ${sent} events sent. Baseline = days -${days}..-2, anomalies = yesterday. Try:  splunk-eb ueba spl`);
+}
+
 async function cmdScenario(pos, flags) {
   const SC = require('../lib/scenarios');
   const sub = pos.shift();
@@ -269,8 +336,14 @@ async function cmdScenario(pos, flags) {
     for (const s of SC.list()) console.log(`${s.name.padEnd(28)} ${Math.round(s.durationMs / 60000)} min  ${s.title}\n${' '.repeat(28)} ${s.mitre}`);
     return;
   }
+  if (sub === 'rules') {
+    const RISKM = require('../lib/risk');
+    console.log('severity -> base risk score:', JSON.stringify(RISKM.SEV_SCORE), '\npriority multiplier:', JSON.stringify(require('../lib/inventory').PRIORITY_MULT), '\n');
+    console.log(RISKM.csv(RISKM.ruleRows(SC.SCENARIOS), ['rule', 'scenario', 'severity', 'base_risk_score', 'mitre', 'risk_object_types']));
+    return;
+  }
   const which = pos[0];
-  if (!which) die('Usage: splunk-eb scenario <list|run|spl> <name|all>', 2);
+  if (!which) die('Usage: splunk-eb scenario <list|run|spl|rules> <name|all>', 2);
   const chosen = which === 'all' ? SC.names() : which.split(',');
   for (const n of chosen) if (!SC.get(n)) die(`Unknown scenario "${n}". Known: ${SC.names().join(', ')}`, 2);
 
@@ -301,7 +374,7 @@ async function cmdScenario(pos, flags) {
     for (let k = 0; k < times; k++) {
       // spread: run k ends somewhere in the last `spread` ms (evenly staggered); otherwise everything ends now
       const endMs = spreadMs ? now - Math.floor((spreadMs * (times - 1 - k)) / Math.max(times, 1)) : now;
-      const { scenario, events: ev, ctx } = SC.build(n, { endMs, seed: seed !== undefined ? seed + runNo : undefined, index: flags.index });
+      const { scenario, events: ev, ctx } = SC.build(n, { endMs, seed: seed !== undefined ? seed + runNo : undefined, index: flags.index, risk: !!flags.risk });
       runNo++;
       events.push(...ev);
       console.error(`${scenario.name} #${k + 1}: ${ev.length} events  attacker=${ctx.attacker} victim=${ctx.user} host=${ctx.server}/${ctx.workstation}/${ctx.linuxHost}`);
@@ -334,6 +407,8 @@ async function cmdScenario(pos, flags) {
       case 'types': return cmdTypes(pos, flags);
       case 'preview': return cmdPreview(flags);
       case 'run': case 'send': return await cmdRun(flags);
+      case 'inventory': return cmdInventory(pos, flags);
+      case 'ueba': return await cmdUeba(pos, flags);
       case 'scenario': case 'scenarios': return await cmdScenario(pos, flags);
       default: die(`Unknown command "${cmd}". Try: splunk-eb --help`, 2);
     }
