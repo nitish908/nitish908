@@ -1,0 +1,150 @@
+### 1) Assets  (creates lookup file sim_assets.csv)
+| makeresults format=csv data="ip,mac,nt_host,dns,owner,priority,lat,long,city,country,bunit,category,pci_domain,is_expected,should_timesync,should_update,requires_av,cim_entity_zone
+10.20.25.20,00:1a:a6:68:88:8a,WKS-EXE-01,wks-exe-01.corp.local,arossi,critical,40.7128,-74.006,New York,US,Executive,workstation|executive,,true,true,true,false,corp
+10.20.12.21,00:1a:3c:9e:a1:33,WKS-EXE-02,wks-exe-02.corp.local,aali,critical,40.7128,-74.006,New York,US,Executive,workstation|executive,,true,true,true,false,corp
+10.20.13.22,00:1a:bb:31:a2:b3,WKS-EXE-03,wks-exe-03.corp.local,akim,critical,40.7128,-74.006,New York,US,Executive,workstation|executive,,true,true,true,false,corp
+10.20.14.23,00:1a:64:02:45:94,WKS-IT-01,wks-it-01.corp.local,elopez,high,51.5074,-0.1278,London,GB,IT,workstation|it_staff,,true,true,true,true,corp
+10.20.26.24,00:1a:fa:02:42:24,WKS-IT-02,wks-it-02.corp.local,mali,high,40.7128,-74.006,New York,US,IT,workstation|it_staff,,true,true,true,true,corp
+10.20.5.25,00:1a:b8:89:90:24,WKS-IT-03,wks-it-03.corp.local,fjohnson,high,40.7128,-74.006,New York,US,IT,workstation|it_staff,,true,true,true,true,corp
+10.20.16.26,00:1a:99:bd:2d:a5,WKS-IT-04,wks-it-04.corp.local,ijohnson,high,40.7128,-74.006,New York,US,IT,workstation|it_staff,,true,true,true,true,corp
+10.20.30.27,00:1a:a9:75:06:ae,WKS-IT-05,wks-it-05.corp.local,hnovak,high,1.3521,103.8198,Singapore,SG,IT,workstation|it_staff,,true,true,true,true,corp
+10.20.6.28,00:1a:7d:e0:07:a8,WKS-IT-06,wks-it-06.corp.local,fsingh,high,40.7128,-74.006,New York,US,IT,workstation|it_staff,,true,true,true,true,corp
+10.20.14.29,00:1a:6a:1b:01:6b,WKS-IT-07,wks-it-07.corp.local,lbrown,high,51.5074,-0.1278,London,GB,IT,workstation|it_staff,,true,true,true,true,corp
+10.20.21.30,00:1a:7c:46:6e:13,WKS-IT-08,wks-it-08.corp.local,kcohen,high,40.7128,-74.006,New York,US,IT,workstation|it_staff,,true,true,true,true,corp
+10.20.12.31,00:1a:d5:6e:c5:18,WKS-FIN-01,wks-fin-01.corp.local,mlee,high,1.3521,103.8198,Singapore,SG,Finance,workstation,,true,true,true,true,corp
+10.20.20.32,00:1a:71:95:0c:1c,WKS-FIN-02,wks-fin-02.corp.local,okim,high,51.5074,-0.1278,London,GB,Finance,workstation,,true,true,true,true,corp
+10.20.7.33,00:1a:3a:5d:4d:d3,WKS-FIN-03,wks-fin-03.corp.local,ejones,high,40.7128,-74.006,New York,US,Finance,workstation,,true,true,true,true,corp
+10.20.21.34,00:1a:98:a1:de:24,WKS-FIN-04,wks-fin-04.corp.local,smoreau,medium,51.5074,-0.1278,London,GB,Finance,workstation,,true,true,true,true,corp
+10.20.20.35,00:1a:7f:58:0e:37,WKS-FIN-05,wks-fin-05.corp.local,jsilva,medium,40.7128,-74.006,New York,US,Finance,workstation,,true,true,true,true,corp
+10.20.9.36,00:1a:35:af:63:5d,WKS-FIN-06,wks-fin-06.corp.local,llee,medium,40.7128,-74.006,New York,US,Finance,workstation,,true,true,true,true,corp
+10.20.13.37,00:1a:b4:88:d5:5c,WKS-FIN-07,wks-fin-07.corp.local,ong,medium,40.7128,-74.006,New York,US,Finance,workstation,,true,true,true,true,corp
+10.20.25.38,00:1a:35:d7:5f:9b,WKS-FIN-08,wks-fin-08.corp.local,mmartin,medium,51.5074,-0.1278,London,GB,Finance,workstation,,true,true,true,true,corp
+10.20.27.39,00:1a:65:f3:ba:67,WKS-FIN-09,wks-fin-09.corp.local,mcohen,medium,51.5074,-0.1278,London,GB,Finance,workstation,,true,true,true,true,corp
+10.20.13.40,00:1a:f2:51:78:6f,WKS-FIN-10,wks-fin-10.corp.local,msingh,medium,1.3521,103.8198,Singapore,SG,Finance,workstation,,true,true,true,true,corp
+10.20.9.41,00:1a:51:10:89:64,WKS-HR-01,wks-hr-01.corp.local,dnovak,medium,51.5074,-0.1278,London,GB,HR,workstation,,true,true,true,true,corp
+10.20.5.42,00:1a:da:80:79:e4,WKS-HR-02,wks-hr-02.corp.local,ekim,medium,51.5074,-0.1278,London,GB,HR,workstation,,true,true,true,true,corp
+10.20.26.43,00:1a:73:97:d3:95,WKS-HR-03,wks-hr-03.corp.local,okhan,medium,51.5074,-0.1278,London,GB,HR,workstation,,true,true,true,true,corp
+10.20.8.44,00:1a:fb:1a:c6:20,WKS-HR-04,wks-hr-04.corp.local,lmuller,medium,1.3521,103.8198,Singapore,SG,HR,workstation,,true,true,true,true,corp
+10.20.2.45,00:1a:60:77:5d:ec,WKS-HR-05,wks-hr-05.corp.local,ajohnson,medium,1.3521,103.8198,Singapore,SG,HR,workstation,,true,true,true,true,corp
+10.20.16.46,00:1a:32:d6:6d:45,WKS-HR-06,wks-hr-06.corp.local,psilva,medium,40.7128,-74.006,New York,US,HR,workstation,,true,true,true,true,corp
+10.20.13.47,00:1a:f6:2f:ba:64,WKS-LEG-01,wks-leg-01.corp.local,jgarcia,high,40.7128,-74.006,New York,US,Legal,workstation,,true,true,true,true,corp
+10.20.6.48,00:1a:0b:c9:3b:77,WKS-LEG-02,wks-leg-02.corp.local,dmartin,high,40.7128,-74.006,New York,US,Legal,workstation,,true,true,true,true,corp
+10.20.17.49,00:1a:d2:59:05:13,WKS-LEG-03,wks-leg-03.corp.local,owang,high,40.7128,-74.006,New York,US,Legal,workstation,,true,true,true,true,corp
+10.20.13.50,00:1a:73:35:5b:39,WKS-LEG-04,wks-leg-04.corp.local,dhaddad,high,40.7128,-74.006,New York,US,Legal,workstation,,true,true,true,true,corp
+10.20.17.51,00:1a:a1:ef:51:95,WKS-ENG-01,wks-eng-01.corp.local,mjones,medium,40.7128,-74.006,New York,US,Engineering,workstation,,true,true,true,true,corp
+10.20.26.52,00:1a:55:60:bd:d1,WKS-ENG-02,wks-eng-02.corp.local,knovak,medium,51.5074,-0.1278,London,GB,Engineering,workstation,,true,true,true,true,corp
+10.20.19.53,00:1a:6b:c4:4c:c6,WKS-ENG-03,wks-eng-03.corp.local,sklein,medium,40.7128,-74.006,New York,US,Engineering,workstation,,true,true,true,true,corp
+10.20.2.54,00:1a:f9:07:fd:ed,WKS-ENG-04,wks-eng-04.corp.local,fmartin,medium,1.3521,103.8198,Singapore,SG,Engineering,workstation,,true,true,true,true,corp
+10.20.20.55,00:1a:23:b0:30:96,WKS-ENG-05,wks-eng-05.corp.local,apatel,medium,1.3521,103.8198,Singapore,SG,Engineering,workstation,,true,true,true,true,corp
+10.20.8.56,00:1a:0c:19:23:c9,WKS-ENG-06,wks-eng-06.corp.local,ajones,medium,40.7128,-74.006,New York,US,Engineering,workstation,,true,true,true,true,corp
+10.20.21.57,00:1a:66:fe:a5:fe,WKS-ENG-07,wks-eng-07.corp.local,sjones,medium,40.7128,-74.006,New York,US,Engineering,workstation,,true,true,true,true,corp
+10.20.30.58,00:1a:77:1b:60:08,WKS-ENG-08,wks-eng-08.corp.local,asingh,medium,40.7128,-74.006,New York,US,Engineering,workstation,,true,true,true,true,corp
+10.20.10.59,00:1a:dc:9f:c8:2d,WKS-ENG-09,wks-eng-09.corp.local,ahaddad,medium,40.7128,-74.006,New York,US,Engineering,workstation,,true,true,true,true,corp
+10.20.8.60,00:1a:94:1b:e1:9a,WKS-ENG-10,wks-eng-10.corp.local,ppatel,medium,51.5074,-0.1278,London,GB,Engineering,workstation,,true,true,true,true,corp
+10.20.11.61,00:1a:6b:42:cd:eb,WKS-ENG-11,wks-eng-11.corp.local,lchen,medium,51.5074,-0.1278,London,GB,Engineering,workstation,,true,true,true,true,corp
+10.20.15.62,00:1a:b5:66:96:ce,WKS-ENG-12,wks-eng-12.corp.local,pkhan,medium,40.7128,-74.006,New York,US,Engineering,workstation,,true,true,true,true,corp
+10.20.17.63,00:1a:9f:d6:7d:2d,WKS-ENG-13,wks-eng-13.corp.local,wmartin,medium,40.7128,-74.006,New York,US,Engineering,workstation,,true,true,true,true,corp
+10.20.18.64,00:1a:2f:7d:1e:18,WKS-ENG-14,wks-eng-14.corp.local,nrossi,low,40.7128,-74.006,New York,US,Engineering,workstation,,true,true,true,true,corp
+10.20.28.65,00:1a:40:d4:c1:f6,WKS-ENG-15,wks-eng-15.corp.local,chaddad,low,1.3521,103.8198,Singapore,SG,Engineering,workstation,,true,true,true,true,corp
+10.20.10.66,00:1a:36:df:21:7b,WKS-SAL-01,wks-sal-01.corp.local,psmith,low,1.3521,103.8198,Singapore,SG,Sales,workstation,,true,true,true,false,corp
+10.20.1.67,00:1a:a5:08:25:64,WKS-SAL-02,wks-sal-02.corp.local,nkim,low,40.7128,-74.006,New York,US,Sales,workstation,,true,true,true,false,corp
+10.20.9.68,00:1a:1f:8d:48:67,WKS-SAL-03,wks-sal-03.corp.local,pjones,low,40.7128,-74.006,New York,US,Sales,workstation,,true,true,true,false,corp
+10.20.1.69,00:1a:48:de:e1:8c,WKS-SAL-04,wks-sal-04.corp.local,tpatel,low,1.3521,103.8198,Singapore,SG,Sales,workstation,,true,true,true,false,corp
+10.20.18.70,00:1a:8f:fa:2a:02,WKS-SAL-05,wks-sal-05.corp.local,preyes,low,40.7128,-74.006,New York,US,Sales,workstation,,true,true,true,false,corp
+10.20.11.71,00:1a:79:3a:4a:8a,WKS-SAL-06,wks-sal-06.corp.local,prossi,low,40.7128,-74.006,New York,US,Sales,workstation,,true,true,true,false,corp
+10.20.1.72,00:1a:04:a1:0b:d4,WKS-SAL-07,wks-sal-07.corp.local,adavis,low,40.7128,-74.006,New York,US,Sales,workstation,,true,true,true,false,corp
+10.20.2.73,00:1a:a6:be:6e:9c,WKS-SAL-08,wks-sal-08.corp.local,lhaddad,low,40.7128,-74.006,New York,US,Sales,workstation,,true,true,true,false,corp
+10.20.24.74,00:1a:dc:5a:be:de,WKS-SAL-09,wks-sal-09.corp.local,akhan,low,51.5074,-0.1278,London,GB,Sales,workstation,,true,true,true,false,corp
+10.20.10.75,00:1a:da:3b:fc:57,WKS-SAL-10,wks-sal-10.corp.local,omuller,low,51.5074,-0.1278,London,GB,Sales,workstation,,true,true,true,false,corp
+10.20.16.76,00:1a:d7:b0:39:27,WKS-SAL-11,wks-sal-11.corp.local,cmoreau,low,40.7128,-74.006,New York,US,Sales,workstation,,true,true,true,false,corp
+10.20.17.77,00:1a:c2:43:39:0d,WKS-SAL-12,wks-sal-12.corp.local,jdavis,low,51.5074,-0.1278,London,GB,Sales,workstation,,true,true,true,false,corp
+10.20.26.78,00:1a:08:98:28:f3,WKS-SAL-13,wks-sal-13.corp.local,msmith,low,40.7128,-74.006,New York,US,Sales,workstation,,true,true,true,false,corp
+10.20.29.79,00:1a:74:c3:cb:7a,WKS-SAL-14,wks-sal-14.corp.local,njohnson,low,40.7128,-74.006,New York,US,Sales,workstation,,true,true,true,false,corp
+10.20.5.80,00:1a:9d:7f:d4:27,WIN-DC01,win-dc01.corp.local,adm_elopez,critical,40.7128,-74.006,New York,US,IT,domain_controller|server,,true,true,true,true,corp
+10.20.5.81,00:1a:ed:98:8e:2d,WIN-DC02,win-dc02.corp.local,adm_elopez,critical,40.7128,-74.006,New York,US,IT,domain_controller|dns|server,,true,true,true,true,corp
+10.20.6.82,00:1a:1f:cf:fd:26,WIN-FS01,win-fs01.corp.local,adm_elopez,high,40.7128,-74.006,New York,US,IT,file_server|server,,true,true,true,true,corp
+10.20.6.83,00:1a:c4:c8:45:46,WIN-APP02,win-app02.corp.local,,high,40.7128,-74.006,New York,US,Finance,application|server,,true,true,true,true,corp
+10.20.7.84,00:1a:8b:e9:fc:66,WIN-DB01,win-db01.corp.local,,critical,40.7128,-74.006,New York,US,Finance,database|server|pci,trust,true,true,true,true,corp
+10.20.8.85,00:1a:57:74:c1:d1,web-prod-01,web-prod-01.corp.local,,high,40.7128,-74.006,New York,US,Engineering,web_server|server|dmz,,true,true,true,false,dmz
+10.20.8.86,00:1a:f0:08:32:13,jump-01,jump-01.corp.local,adm_elopez,high,40.7128,-74.006,New York,US,IT,jump_host|server,,true,true,true,false,corp
+10.20.9.87,00:1a:ef:62:c2:81,db-primary-01,db-primary-01.corp.local,,critical,40.7128,-74.006,New York,US,Engineering,database|server|pci,trust,true,true,true,false,corp
+10.20.8.88,00:1a:78:b0:89:2e,bastion-01,bastion-01.corp.local,adm_elopez,high,40.7128,-74.006,New York,US,IT,bastion|server|dmz,,true,true,true,false,dmz
+10.20.4.89,00:1a:4e:56:88:47,mail-gw-01,mail-gw-01.corp.local,adm_elopez,high,40.7128,-74.006,New York,US,IT,mail|server|dmz,,true,true,true,false,dmz
+10.20.4.90,00:1a:fa:54:65:e9,proxy-01,proxy-01.corp.local,adm_elopez,medium,40.7128,-74.006,New York,US,IT,proxy|network,,true,true,true,false,corp
+10.20.2.91,00:1a:b7:6d:7f:6d,fw-ext-01,fw-ext-01.corp.local,adm_elopez,critical,40.7128,-74.006,New York,US,IT,firewall|network,,true,true,true,false,corp
+10.20.10.92,00:1a:2f:72:5b:e5,k8s-worker-01,k8s-worker-01.corp.local,,high,40.7128,-74.006,New York,US,Engineering,kubernetes|server,,true,true,true,false,corp"
+| fields - _time
+| outputlookup sim_assets.csv
+
+### 2) Identities  (creates lookup file sim_identities.csv)
+| makeresults format=csv data="identity,prefix,nick,first,last,suffix,email,phone,phone2,managedBy,priority,bunit,category,watchlist,startDate,endDate,work_city,work_country,work_lat,work_long
+arossi|arossi@company.com|arossi@company.onmicrosoft.com,,arossi,aisha,rossi,,arossi@company.com,+1-555-0100,,,critical,Executive,executive,false,2021-03-01,,New York,US,40.7128,-74.006
+aali|aali@company.com|aali@company.onmicrosoft.com,,aali,aisha,ali,,aali@company.com,+1-555-0101,,arossi,critical,Executive,executive,false,2021-03-01,,New York,US,40.7128,-74.006
+akim|akim@company.com|akim@company.onmicrosoft.com,,akim,ahmed,kim,,akim@company.com,+1-555-0102,,arossi,critical,Executive,executive,false,2021-03-01,,New York,US,40.7128,-74.006
+elopez|elopez@company.com|elopez@company.onmicrosoft.com,,elopez,ethan,lopez,,elopez@company.com,+1-555-0103,,,high,IT,it_staff,false,2021-03-01,,London,GB,51.5074,-0.1278
+adm_elopez|elopez@company.com|adm_elopez@company.onmicrosoft.com,,adm_elopez,ethan,lopez,,elopez@company.com,+1-555-0104,,elopez,critical,IT,privileged|admin,false,2021-03-01,,London,GB,51.5074,-0.1278
+mali|mali@company.com|mali@company.onmicrosoft.com,,mali,mateo,ali,,mali@company.com,+1-555-0105,,elopez,high,IT,it_staff,false,2021-03-01,,New York,US,40.7128,-74.006
+adm_mali|mali@company.com|adm_mali@company.onmicrosoft.com,,adm_mali,mateo,ali,,mali@company.com,+1-555-0106,,mali,critical,IT,privileged|admin,false,2021-03-01,,New York,US,40.7128,-74.006
+fjohnson|fjohnson@company.com|fjohnson@company.onmicrosoft.com,,fjohnson,fatima,johnson,,fjohnson@company.com,+1-555-0107,,elopez,high,IT,it_staff,false,2021-03-01,,New York,US,40.7128,-74.006
+adm_fjohnson|fjohnson@company.com|adm_fjohnson@company.onmicrosoft.com,,adm_fjohnson,fatima,johnson,,fjohnson@company.com,+1-555-0108,,fjohnson,critical,IT,privileged|admin,false,2021-03-01,,New York,US,40.7128,-74.006
+ijohnson|ijohnson@company.com|ijohnson@company.onmicrosoft.com,,ijohnson,ines,johnson,,ijohnson@company.com,+1-555-0109,,elopez,high,IT,it_staff,false,2021-03-01,,New York,US,40.7128,-74.006
+adm_ijohnson|ijohnson@company.com|adm_ijohnson@company.onmicrosoft.com,,adm_ijohnson,ines,johnson,,ijohnson@company.com,+1-555-0110,,ijohnson,critical,IT,privileged|admin,false,2021-03-01,,New York,US,40.7128,-74.006
+hnovak|hnovak@company.com|hnovak@company.onmicrosoft.com,,hnovak,hannah,novak,,hnovak@company.com,+1-555-0111,,elopez,high,IT,it_staff,false,2021-03-01,,Singapore,SG,1.3521,103.8198
+fsingh|fsingh@company.com|fsingh@company.onmicrosoft.com,,fsingh,fatima,singh,,fsingh@company.com,+1-555-0112,,elopez,high,IT,it_staff,false,2021-03-01,,New York,US,40.7128,-74.006
+lbrown|lbrown@company.com|lbrown@company.onmicrosoft.com,,lbrown,leila,brown,,lbrown@company.com,+1-555-0113,,elopez,high,IT,it_staff,false,2021-03-01,,London,GB,51.5074,-0.1278
+kcohen|kcohen@company.com|kcohen@company.onmicrosoft.com,,kcohen,kofi,cohen,,kcohen@company.com,+1-555-0114,,elopez,high,IT,it_staff,false,2021-03-01,,New York,US,40.7128,-74.006
+mlee|mlee@company.com|mlee@company.onmicrosoft.com,,mlee,mei,lee,,mlee@company.com,+1-555-0115,,,high,Finance,pci,false,2021-03-01,,Singapore,SG,1.3521,103.8198
+okim|okim@company.com|okim@company.onmicrosoft.com,,okim,omar,kim,,okim@company.com,+1-555-0116,,mlee,high,Finance,pci,false,2021-03-01,,London,GB,51.5074,-0.1278
+ejones|ejones@company.com|ejones@company.onmicrosoft.com,,ejones,emma,jones,,ejones@company.com,+1-555-0117,,mlee,high,Finance,pci,false,2021-03-01,,New York,US,40.7128,-74.006
+smoreau|smoreau@company.com|smoreau@company.onmicrosoft.com,,smoreau,sofia,moreau,,smoreau@company.com,+1-555-0118,,mlee,medium,Finance,,false,2021-03-01,,London,GB,51.5074,-0.1278
+jsilva|jsilva@company.com|jsilva@company.onmicrosoft.com,,jsilva,james,silva,,jsilva@company.com,+1-555-0119,,mlee,medium,Finance,,false,2021-03-01,,New York,US,40.7128,-74.006
+llee|llee@company.com|llee@company.onmicrosoft.com,,llee,lucas,lee,,llee@company.com,+1-555-0120,,mlee,medium,Finance,,false,2021-03-01,,New York,US,40.7128,-74.006
+ong|ong@company.com|ong@company.onmicrosoft.com,,ong,olivia,ng,,ong@company.com,+1-555-0121,,mlee,medium,Finance,,false,2021-03-01,,New York,US,40.7128,-74.006
+mmartin|mmartin@company.com|mmartin@company.onmicrosoft.com,,mmartin,mona,martin,,mmartin@company.com,+1-555-0122,,mlee,medium,Finance,,false,2021-03-01,,London,GB,51.5074,-0.1278
+mcohen|mcohen@company.com|mcohen@company.onmicrosoft.com,,mcohen,maria,cohen,,mcohen@company.com,+1-555-0123,,mlee,medium,Finance,,false,2021-03-01,,London,GB,51.5074,-0.1278
+msingh|msingh@company.com|msingh@company.onmicrosoft.com,,msingh,mona,singh,,msingh@company.com,+1-555-0124,,mlee,medium,Finance,,false,2021-03-01,,Singapore,SG,1.3521,103.8198
+dnovak|dnovak@company.com|dnovak@company.onmicrosoft.com,,dnovak,diego,novak,,dnovak@company.com,+1-555-0125,,,medium,HR,,false,2021-03-01,,London,GB,51.5074,-0.1278
+ekim|ekim@company.com|ekim@company.onmicrosoft.com,,ekim,emma,kim,,ekim@company.com,+1-555-0126,,dnovak,medium,HR,,false,2021-03-01,,London,GB,51.5074,-0.1278
+okhan|okhan@company.com|okhan@company.onmicrosoft.com,,okhan,olivia,khan,,okhan@company.com,+1-555-0127,,dnovak,medium,HR,,false,2021-03-01,,London,GB,51.5074,-0.1278
+lmuller|lmuller@company.com|lmuller@company.onmicrosoft.com,,lmuller,liam,muller,,lmuller@company.com,+1-555-0128,,dnovak,medium,HR,,false,2021-03-01,,Singapore,SG,1.3521,103.8198
+ajohnson|ajohnson@company.com|ajohnson@company.onmicrosoft.com,,ajohnson,ahmed,johnson,,ajohnson@company.com,+1-555-0129,,dnovak,medium,HR,,false,2021-03-01,,Singapore,SG,1.3521,103.8198
+psilva|psilva@company.com|psilva@company.onmicrosoft.com,,psilva,paul,silva,,psilva@company.com,+1-555-0130,,dnovak,medium,HR,,false,2021-03-01,,New York,US,40.7128,-74.006
+jgarcia|jgarcia@company.com|jgarcia@company.onmicrosoft.com,,jgarcia,james,garcia,,jgarcia@company.com,+1-555-0131,,,high,Legal,,false,2021-03-01,,New York,US,40.7128,-74.006
+dmartin|dmartin@company.com|dmartin@company.onmicrosoft.com,,dmartin,dana,martin,,dmartin@company.com,+1-555-0132,,jgarcia,high,Legal,,false,2021-03-01,,New York,US,40.7128,-74.006
+owang|owang@company.com|owang@company.onmicrosoft.com,,owang,olivia,wang,,owang@company.com,+1-555-0133,,jgarcia,high,Legal,,false,2021-03-01,,New York,US,40.7128,-74.006
+dhaddad|dhaddad@company.com|dhaddad@company.onmicrosoft.com,,dhaddad,dana,haddad,,dhaddad@company.com,+1-555-0134,,jgarcia,high,Legal,,false,2021-03-01,,New York,US,40.7128,-74.006
+mjones|mjones@company.com|mjones@company.onmicrosoft.com,,mjones,mei,jones,,mjones@company.com,+1-555-0135,,,medium,Engineering,,false,2021-03-01,,New York,US,40.7128,-74.006
+knovak|knovak@company.com|knovak@company.onmicrosoft.com,,knovak,kofi,novak,,knovak@company.com,+1-555-0136,,mjones,medium,Engineering,,false,2021-03-01,,London,GB,51.5074,-0.1278
+sklein|sklein@company.com|sklein@company.onmicrosoft.com,,sklein,sara,klein,,sklein@company.com,+1-555-0137,,mjones,medium,Engineering,,false,2021-03-01,,New York,US,40.7128,-74.006
+fmartin|fmartin@company.com|fmartin@company.onmicrosoft.com,,fmartin,felix,martin,,fmartin@company.com,+1-555-0138,,mjones,medium,Engineering,,false,2021-03-01,,Singapore,SG,1.3521,103.8198
+apatel|apatel@company.com|apatel@company.onmicrosoft.com,,apatel,anna,patel,,apatel@company.com,+1-555-0139,,mjones,medium,Engineering,,false,2021-03-01,,Singapore,SG,1.3521,103.8198
+ajones|ajones@company.com|ajones@company.onmicrosoft.com,,ajones,aisha,jones,,ajones@company.com,+1-555-0140,,mjones,medium,Engineering,,false,2021-03-01,,New York,US,40.7128,-74.006
+sjones|sjones@company.com|sjones@company.onmicrosoft.com,,sjones,sofia,jones,,sjones@company.com,+1-555-0141,,mjones,medium,Engineering,,false,2021-03-01,,New York,US,40.7128,-74.006
+asingh|asingh@company.com|asingh@company.onmicrosoft.com,,asingh,aisha,singh,,asingh@company.com,+1-555-0142,,mjones,medium,Engineering,,false,2021-03-01,,New York,US,40.7128,-74.006
+ahaddad|ahaddad@company.com|ahaddad@company.onmicrosoft.com,,ahaddad,aisha,haddad,,ahaddad@company.com,+1-555-0143,,mjones,medium,Engineering,,false,2021-03-01,,New York,US,40.7128,-74.006
+ppatel|ppatel@company.com|ppatel@company.onmicrosoft.com,,ppatel,priya,patel,,ppatel@company.com,+1-555-0144,,mjones,medium,Engineering,,false,2021-03-01,,London,GB,51.5074,-0.1278
+lchen|lchen@company.com|lchen@company.onmicrosoft.com,,lchen,leila,chen,,lchen@company.com,+1-555-0145,,mjones,medium,Engineering,,false,2021-03-01,,London,GB,51.5074,-0.1278
+pkhan|pkhan@company.com|pkhan@company.onmicrosoft.com,,pkhan,priya,khan,,pkhan@company.com,+1-555-0146,,mjones,medium,Engineering,,false,2021-03-01,,New York,US,40.7128,-74.006
+wmartin|wmartin@company.com|wmartin@company.onmicrosoft.com,,wmartin,wei,martin,,wmartin@company.com,+1-555-0147,,mjones,medium,Engineering,,false,2021-03-01,,New York,US,40.7128,-74.006
+nrossi|nrossi@company.com|nrossi@company.onmicrosoft.com,,nrossi,noah,rossi,,nrossi@company.com,+1-555-0148,,mjones,low,Engineering,contractor,false,2021-03-01,2027-03-31,New York,US,40.7128,-74.006
+chaddad|chaddad@company.com|chaddad@company.onmicrosoft.com,,chaddad,chloe,haddad,,chaddad@company.com,+1-555-0149,,mjones,low,Engineering,contractor,true,2021-03-01,2027-03-31,Singapore,SG,1.3521,103.8198
+psmith|psmith@company.com|psmith@company.onmicrosoft.com,,psmith,paul,smith,,psmith@company.com,+1-555-0150,,,low,Sales,,false,2021-03-01,,Singapore,SG,1.3521,103.8198
+nkim|nkim@company.com|nkim@company.onmicrosoft.com,,nkim,noah,kim,,nkim@company.com,+1-555-0151,,psmith,low,Sales,,false,2021-03-01,,New York,US,40.7128,-74.006
+pjones|pjones@company.com|pjones@company.onmicrosoft.com,,pjones,paul,jones,,pjones@company.com,+1-555-0152,,psmith,low,Sales,,false,2021-03-01,,New York,US,40.7128,-74.006
+tpatel|tpatel@company.com|tpatel@company.onmicrosoft.com,,tpatel,tom,patel,,tpatel@company.com,+1-555-0153,,psmith,low,Sales,,false,2021-03-01,,Singapore,SG,1.3521,103.8198
+preyes|preyes@company.com|preyes@company.onmicrosoft.com,,preyes,priya,reyes,,preyes@company.com,+1-555-0154,,psmith,low,Sales,,false,2021-03-01,,New York,US,40.7128,-74.006
+prossi|prossi@company.com|prossi@company.onmicrosoft.com,,prossi,priya,rossi,,prossi@company.com,+1-555-0155,,psmith,low,Sales,,false,2021-03-01,,New York,US,40.7128,-74.006
+adavis|adavis@company.com|adavis@company.onmicrosoft.com,,adavis,aisha,davis,,adavis@company.com,+1-555-0156,,psmith,low,Sales,,false,2021-03-01,,New York,US,40.7128,-74.006
+lhaddad|lhaddad@company.com|lhaddad@company.onmicrosoft.com,,lhaddad,lucas,haddad,,lhaddad@company.com,+1-555-0157,,psmith,low,Sales,,false,2021-03-01,,New York,US,40.7128,-74.006
+akhan|akhan@company.com|akhan@company.onmicrosoft.com,,akhan,anna,khan,,akhan@company.com,+1-555-0158,,psmith,low,Sales,,false,2021-03-01,,London,GB,51.5074,-0.1278
+omuller|omuller@company.com|omuller@company.onmicrosoft.com,,omuller,olivia,muller,,omuller@company.com,+1-555-0159,,psmith,low,Sales,,false,2021-03-01,,London,GB,51.5074,-0.1278
+cmoreau|cmoreau@company.com|cmoreau@company.onmicrosoft.com,,cmoreau,chloe,moreau,,cmoreau@company.com,+1-555-0160,,psmith,low,Sales,,false,2021-03-01,,New York,US,40.7128,-74.006
+jdavis|jdavis@company.com|jdavis@company.onmicrosoft.com,,jdavis,james,davis,,jdavis@company.com,+1-555-0161,,psmith,low,Sales,,false,2021-03-01,,London,GB,51.5074,-0.1278
+msmith|msmith@company.com|msmith@company.onmicrosoft.com,,msmith,mei,smith,,msmith@company.com,+1-555-0162,,psmith,low,Sales,,false,2021-03-01,,New York,US,40.7128,-74.006
+njohnson|njohnson@company.com|njohnson@company.onmicrosoft.com,,njohnson,nina,johnson,,njohnson@company.com,+1-555-0163,,psmith,low,Sales,,false,2021-03-01,,New York,US,40.7128,-74.006
+svc_sql|svc_sql@company.com|svc_sql@company.onmicrosoft.com,,svc_sql,SQL service account,,,svc_sql@company.com,+1-555-0164,,elopez,high,IT,service,false,2021-03-01,,New York,US,40.7128,-74.006
+svc_backup|svc_backup@company.com|svc_backup@company.onmicrosoft.com,,svc_backup,Backup service account,,,svc_backup@company.com,+1-555-0165,,elopez,high,IT,service,false,2021-03-01,,New York,US,40.7128,-74.006
+administrator|administrator@company.com|administrator@company.onmicrosoft.com,,administrator,Built-in administrator,,,administrator@company.com,+1-555-0166,,elopez,critical,IT,service|privileged|admin,false,2021-03-01,,New York,US,40.7128,-74.006
+helpdesk|helpdesk@company.com|helpdesk@company.onmicrosoft.com,,helpdesk,Shared helpdesk account,,,helpdesk@company.com,+1-555-0167,,elopez,high,IT,service,false,2021-03-01,,New York,US,40.7128,-74.006"
+| fields - _time
+| outputlookup sim_identities.csv

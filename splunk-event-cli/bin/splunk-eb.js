@@ -60,6 +60,7 @@ ATTACK SCENARIOS (correlated events for building / testing security detections)
 ENTERPRISE SECURITY (asset & identity, RBA, UEBA)
   inventory show [--json]             The simulated company: users, admins, workstations, servers (all scenario/UEBA logs use these)
   inventory init --out FILE           Write the built-in company as editable JSON (identities, assets, externalIps) - edit it, then use --inventory FILE
+  inventory spl [--out FILE]          Print/save paste-able SPL (makeresults + outputlookup) that creates the ES asset & identity lookups
   inventory export --out DIR          Write ES Asset & Identity lookups (as an installable app) + RBA score tables + setup notes
   scenario run <name|all> --risk      Also send risk events (index=risk, sourcetype=stash) scored by asset/identity priority
   scenario rules                      Print the RBA rule table: severity -> base score
@@ -304,6 +305,16 @@ function cmdInventory(pos, flags) {
     for (const a of INV.assets) console.log(`  ${a.nt_host.padEnd(15)} ${a.ip.padEnd(14)} ${a.priority.padEnd(9)} ${a.type === 'workstation' ? 'owner=' + a.owner : a.role}`);
     const X = require('../lib/entities').external;
     console.log(`\nEXTERNAL IPs  bad (threat-intel candidates, ~12% of external traffic): ${X.bad.join(' ')}\n              normal: ${X.normal.join(' ')}`);
+    return;
+  }
+  if (sub === 'spl') {
+    // Paste-able SPL that builds the ES asset/identity lookups straight from the (possibly --inventory edited) cast.
+    const tmp = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'inv-'));
+    const r = require('../lib/export').exportAll(tmp, require('../lib/scenarios').SCENARIOS);
+    const rd = (f) => require('fs').readFileSync(require('path').join(r.dir, 'es_sim_inventory', 'lookups', f), 'utf8').trim();
+    const mk = (csv, name) => `| makeresults format=csv data="${csv}"\n| fields - _time\n| outputlookup ${name}.csv`;
+    const text = `### 1) Assets  (creates lookup file sim_assets.csv)\n${mk(rd('sim_assets.csv'), 'sim_assets')}\n\n### 2) Identities  (creates lookup file sim_identities.csv)\n${mk(rd('sim_identities.csv'), 'sim_identities')}\n`;
+    if (flags.out) { require('fs').writeFileSync(String(flags.out), text); console.log(`Wrote ${flags.out}`); } else process.stdout.write(text);
     return;
   }
   if (sub === 'export') {
